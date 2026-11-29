@@ -24,6 +24,8 @@ pub const ADAPTER_ID: &str = "lilyco-tui";
 
 /// 代码块固定深色背景；保证内置暗色主题的高对比前景可读
 const CODE_BLOCK_BG: Color = Color::Rgb(16, 18, 24);
+/// 会话侧栏最多同时可见的条目数；超出后滚动窗口 + 上下提示
+pub const SIDEBAR_MAX_VISIBLE: u16 = 8;
 const CODE_THEME: &str = "base16-ocean.dark";
 
 static SYNTAXES: OnceLock<SyntaxSet> = OnceLock::new();
@@ -394,7 +396,10 @@ pub fn measure(component: &Component, width: u16) -> u16 {
         | Component::Label { .. }
         | Component::NavigationMenu { .. }
         | Component::DatePicker { .. } => 1,
-        Component::Sidebar { items, .. } => 2u16.saturating_add(items.len() as u16),
+        Component::Sidebar { items, .. } => {
+            let visible = items.len().min(usize::from(SIDEBAR_MAX_VISIBLE));
+            2u16.saturating_add(visible as u16)
+        }
         Component::Resizable { ratio, start, end } => {
             let left = ratio_percent(*ratio);
             let left_width = percent_width(width, left);
@@ -1029,10 +1034,22 @@ pub fn render_with_theme(component: &Component, area: Rect, buf: &mut Buffer, th
             let block = Block::bordered().border_style(theme.border_style());
             let inner = block.inner(area);
             block.render(area, buf);
-            for (index, item) in items.iter().enumerate() {
-                if index as u16 >= inner.height {
-                    break;
-                }
+            let (start, body, above, below) =
+                sidebar_window(items.len(), *selected, usize::from(inner.height));
+            let end = (start + body).min(items.len());
+            let mut row = 0u16;
+            if above {
+                write_row(
+                    buf,
+                    inner,
+                    row,
+                    &format!("  ↑ 还有 {start} 项"),
+                    theme.muted_style(),
+                );
+                row = row.saturating_add(1);
+            }
+            for (offset, item) in items[start..end].iter().enumerate() {
+                let index = start + offset;
                 let is_active = active.as_deref() == Some(item.id.as_str());
                 let is_selected = *selected == Some(index);
                 let prefix = match (is_selected, is_active) {
@@ -1051,12 +1068,17 @@ pub fn render_with_theme(component: &Component, area: Rect, buf: &mut Buffer, th
                 } else {
                     theme.text_style()
                 };
+                write_row(buf, inner, row, &format!("{prefix}{}", item.label), style);
+                row = row.saturating_add(1);
+            }
+            if below {
+                let remaining = items.len() - end;
                 write_row(
                     buf,
                     inner,
-                    index as u16,
-                    &format!("{prefix}{}", item.label),
-                    style,
+                    row,
+                    &format!("  ↓ 还有 {remaining} 项"),
+                    theme.muted_style(),
                 );
             }
         }
@@ -1850,6 +1872,39 @@ fn write_line(buf: &mut Buffer, area: Rect, row: u16, line: Line<'static>) {
     Paragraph::new(line).render(Rect::new(area.x, area.y + row, area.width, 1), buf);
 }
 
+/// 计算会话侧栏的滚动窗口。
+///
+/// 返回 `(start, body, above, below)`：可见条目的起始下标、条目行数，以及
+/// 是否需要在首/末行显示「还有 N 项」提示。保证 `selected` 指向的条目可见。
+fn sidebar_window(
+    total: usize,
+    selected: Option<usize>,
+    height: usize,
+) -> (usize, usize, bool, bool) {
+    if total == 0 || height == 0 {
+        return (0, 0, false, false);
+    }
+    let cap = height.min(usize::from(SIDEBAR_MAX_VISIBLE));
+    if total <= cap {
+        return (0, total, false, false);
+    }
+    let index = selected.unwrap_or(0).min(total - 1);
+    let mut body = cap;
+    loop {
+        let start = if index >= body { index + 1 - body } else { 0 };
+        let end = (start + body).min(total);
+        let above = start > 0;
+        let below = end < total;
+        let available = cap
+            .saturating_sub(usize::from(above) + usize::from(below))
+            .max(1);
+        if available >= body {
+            return (start, end - start, above, below);
+        }
+        body = available;
+    }
+}
+
 fn message_header(entry: &MessageEntry, selected: bool, unread: bool) -> String {
     let mut prefix = String::new();
     if selected {
@@ -2474,6 +2529,13 @@ mod sidebar_tests {
         out
     }
 
+    fn render_to_string(component: &Component, width: u16, height: u16) -> String {
+        let area = Rect::new(0, 0, width, height);
+        let mut buf = Buffer::empty(area);
+        render(component, area, &mut buf);
+        buffer_text(&buf, area)
+    }
+
     #[test]
     fn sidebar_selected_renders_reverse_and_marker() {
         let area = Rect::new(0, 0, 24, 7);
@@ -2511,5 +2573,90 @@ mod sidebar_tests {
             buffer_text(&buf, area).contains('●'),
             "active 行应有 ● 前缀"
         );
+    }
+
+    fn many_items(count: usize) -> Vec<NavItem> {
+        (0..count)
+            .map(|index| NavItem {
+                id: format!("s{index}"),
+                label: format!("[群] 会话{index:02}"),
+            })
+            .collect()
+    }
+
+    fn compact(text: &str) -> String {
+        text.chars().filter(|c| !c.is_whitespace()).collect()
+    }
+
+    #[test]
+    fn sidebar_measure_caps_height() {
+        let short = Component::Sidebar {
+            items: many_items(3),
+            active: None,
+            selected: None,
+        };
+        assert_eq!(measure(&short, 24), 5, "3 项 = 边框 2 + 3 行");
+
+        let full = Component::Sidebar {
+            items: many_items(usize::from(SIDEBAR_MAX_VISIBLE)),
+            active: None,
+            selected: None,
+        };
+        assert_eq!(measure(&full, 24), 10, "8 项 = 边框 2 + 8 行");
+
+        let long = Component::Sidebar {
+            items: many_items(20),
+            active: None,
+            selected: None,
+        };
+        assert_eq!(
+            measure(&long, 24),
+            2 + SIDEBAR_MAX_VISIBLE,
+            "超过上限后高度封顶，不再随条目增长"
+        );
+    }
+
+    #[test]
+    fn sidebar_scrolls_to_selected() {
+        let component = Component::Sidebar {
+            items: many_items(20),
+            active: None,
+            selected: Some(15),
+        };
+        let height = measure(&component, 24);
+        assert!(
+            height <= 2 + SIDEBAR_MAX_VISIBLE,
+            "高度应封顶，实际 {height}"
+        );
+        let out = compact(&render_to_string(&component, 24, height));
+        assert!(out.contains("会话15"), "选中项必须可见: {out}");
+        assert!(out.contains('›'), "选中项应有 › 前缀: {out}");
+        assert!(!out.contains("会话00"), "窗口应滚动，隐藏顶部早期项: {out}");
+        assert!(out.contains("↑还有"), "顶部应提示还有更多: {out}");
+        assert!(out.contains("↓还有"), "底部应提示还有更多: {out}");
+    }
+
+    #[test]
+    fn sidebar_shows_more_hint() {
+        let component = Component::Sidebar {
+            items: many_items(20),
+            active: None,
+            selected: Some(0),
+        };
+        let height = measure(&component, 24);
+        let out = compact(&render_to_string(&component, 24, height));
+        assert!(out.contains("会话00"), "首项可见: {out}");
+        assert!(out.contains("↓还有13项"), "底部提示剩余项数: {out}");
+        assert!(!out.contains('↑'), "顶部无需提示: {out}");
+
+        let tail = Component::Sidebar {
+            items: many_items(20),
+            active: None,
+            selected: Some(19),
+        };
+        let out = compact(&render_to_string(&tail, 24, height));
+        assert!(out.contains("会话19"), "末项可见: {out}");
+        assert!(out.contains("↑还有"), "顶部提示还有更多: {out}");
+        assert!(!out.contains("↓还有"), "已到末尾，底部无需提示: {out}");
     }
 }
