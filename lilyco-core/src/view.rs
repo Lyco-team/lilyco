@@ -230,6 +230,8 @@ pub enum Component {
         #[serde(default)]
         items: Vec<NavItem>,
         active: Option<String>,
+        #[serde(default)]
+        selected: Option<usize>,
     },
     Resizable {
         #[serde(default = "half")]

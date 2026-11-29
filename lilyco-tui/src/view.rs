@@ -61,14 +61,20 @@ impl ViewState {
     }
 
     /// 把聊天状态写回语义组件，使渲染跟随本地选中与草稿
-    pub fn apply_chat_state(&mut self, selected: usize, draft: &str, insert: bool) {
+    pub fn apply_chat_state(
+        &mut self,
+        selected: usize,
+        draft: &str,
+        insert: bool,
+        session_selected: usize,
+    ) {
         let mode = if insert {
             ComposerMode::Insert
         } else {
             ComposerMode::Normal
         };
         for component in self.components.values_mut() {
-            apply_chat_state_to(component, selected, draft, mode);
+            apply_chat_state_to(component, selected, draft, mode, session_selected);
         }
     }
 
@@ -270,9 +276,11 @@ fn apply_chat_state_to(
     selected: usize,
     draft: &str,
     mode: ComposerMode,
+    session_selected: usize,
 ) {
     match component {
         Component::MessageList { selected: slot, .. } => *slot = Some(selected),
+        Component::Sidebar { selected: slot, .. } => *slot = Some(session_selected),
         Component::Composer {
             value, mode: slot, ..
         } => {
@@ -291,20 +299,32 @@ fn apply_chat_state_to(
         | Component::Drawer { children, .. }
         | Component::Popover { children, .. }
         | Component::Pane { children, .. } => {
-            apply_chat_state_to_children(children, selected, draft, mode);
+            apply_chat_state_to_children(children, selected, draft, mode, session_selected);
         }
         Component::Resizable { start, end, .. } => {
-            apply_chat_state_to_children(start, selected, draft, mode);
-            apply_chat_state_to_children(end, selected, draft, mode);
+            apply_chat_state_to_children(start, selected, draft, mode, session_selected);
+            apply_chat_state_to_children(end, selected, draft, mode, session_selected);
         }
         Component::Tabs { items, .. } => {
             for item in items {
-                apply_chat_state_to_children(&mut item.children, selected, draft, mode);
+                apply_chat_state_to_children(
+                    &mut item.children,
+                    selected,
+                    draft,
+                    mode,
+                    session_selected,
+                );
             }
         }
         Component::Carousel { items, .. } => {
             for item in items {
-                apply_chat_state_to_children(&mut item.children, selected, draft, mode);
+                apply_chat_state_to_children(
+                    &mut item.children,
+                    selected,
+                    draft,
+                    mode,
+                    session_selected,
+                );
             }
         }
         _ => {}
@@ -316,9 +336,10 @@ fn apply_chat_state_to_children(
     selected: usize,
     draft: &str,
     mode: ComposerMode,
+    session_selected: usize,
 ) {
     for child in children {
-        apply_chat_state_to(child, selected, draft, mode);
+        apply_chat_state_to(child, selected, draft, mode, session_selected);
     }
 }
 

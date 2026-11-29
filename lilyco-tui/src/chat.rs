@@ -56,6 +56,14 @@ impl ChatAction {
     }
 }
 
+/// 聊天 TUI 当前焦点栏：会话列表 / 消息流
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ChatPane {
+    #[default]
+    Sessions,
+    Messages,
+}
+
 /// 聊天视图的本地交互状态
 #[derive(Debug, Clone)]
 pub struct ChatState {
@@ -65,6 +73,9 @@ pub struct ChatState {
     draft: String,
     focus_count: usize,
     confirm: Option<ChatAction>,
+    pane: ChatPane,
+    session_selected: usize,
+    session_count: usize,
 }
 
 impl Default for ChatState {
@@ -76,6 +87,9 @@ impl Default for ChatState {
             draft: String::new(),
             focus_count: 4,
             confirm: None,
+            pane: ChatPane::default(),
+            session_selected: 0,
+            session_count: 0,
         }
     }
 }
@@ -213,6 +227,69 @@ impl ChatState {
         self.focus_count = count.max(1);
         self.focus = self.focus.min(self.last_focus());
     }
+
+    /// 当前焦点栏
+    pub fn pane(&self) -> ChatPane {
+        self.pane
+    }
+
+    pub fn set_pane(&mut self, pane: ChatPane) {
+        self.pane = pane;
+    }
+
+    /// 在会话栏与消息栏之间切换
+    pub fn toggle_pane(&mut self) {
+        self.pane = match self.pane {
+            ChatPane::Sessions => ChatPane::Messages,
+            ChatPane::Messages => ChatPane::Sessions,
+        };
+    }
+
+    pub fn focus_sessions(&mut self) {
+        self.pane = ChatPane::Sessions;
+    }
+
+    pub fn focus_messages(&mut self) {
+        self.pane = ChatPane::Messages;
+    }
+
+    /// 会话栏当前选中下标（始终合法）
+    pub fn session_selected(&self) -> usize {
+        self.session_selected.min(self.last_session())
+    }
+
+    fn last_session(&self) -> usize {
+        self.session_count.saturating_sub(1)
+    }
+
+    /// 设置会话总数并夹紧当前选中
+    pub fn set_session_count(&mut self, count: usize) {
+        self.session_count = count;
+        self.session_selected = self.session_selected.min(self.last_session());
+    }
+
+    /// 会话选中下移（边界夹紧，不循环）
+    pub fn session_next(&mut self) {
+        self.session_selected = self
+            .session_selected
+            .saturating_add(1)
+            .min(self.last_session());
+    }
+
+    /// 会话选中上移（边界夹紧）
+    pub fn session_prev(&mut self) {
+        self.session_selected = self.session_selected.saturating_sub(1);
+    }
+
+    /// 会话选中回到首项
+    pub fn session_top(&mut self) {
+        self.session_selected = 0;
+    }
+
+    /// 会话选中跳到底项（列表为空时报持 0）
+    pub fn session_bottom(&mut self) {
+        self.session_selected = self.last_session();
+    }
 }
 
 #[cfg(test)]
@@ -301,5 +378,58 @@ mod tests {
         chat.backspace();
         chat.backspace();
         assert_eq!(chat.draft(), "");
+    }
+
+    #[test]
+    fn session_selection_clamps_at_bounds() {
+        let mut chat = ChatState::default();
+        assert_eq!(chat.pane(), ChatPane::Sessions, "默认焦点在会话栏");
+        assert_eq!(chat.session_selected(), 0, "空列表选中下标为 0");
+
+        // 空列表：任何移动都不越界
+        chat.session_next();
+        chat.session_prev();
+        chat.session_bottom();
+        assert_eq!(chat.session_selected(), 0);
+
+        chat.set_session_count(5);
+        assert_eq!(chat.session_selected(), 0);
+        for _ in 0..20 {
+            chat.session_next();
+        }
+        assert_eq!(chat.session_selected(), 4, "向下夹紧到末项");
+        for _ in 0..20 {
+            chat.session_prev();
+        }
+        assert_eq!(chat.session_selected(), 0, "向上夹紧到首项");
+
+        chat.session_bottom();
+        assert_eq!(chat.session_selected(), 4);
+        chat.session_top();
+        assert_eq!(chat.session_selected(), 0);
+
+        // 列表变短后旧下标应被夹紧
+        chat.set_session_count(2);
+        chat.session_bottom();
+        assert_eq!(chat.session_selected(), 1);
+        chat.set_session_count(0);
+        assert_eq!(chat.session_selected(), 0, "清空列表后回到 0 且不 panic");
+    }
+
+    #[test]
+    fn pane_helpers_toggle_and_focus() {
+        let mut chat = ChatState::default();
+        chat.toggle_pane();
+        assert_eq!(chat.pane(), ChatPane::Messages);
+        chat.toggle_pane();
+        assert_eq!(chat.pane(), ChatPane::Sessions);
+
+        chat.focus_messages();
+        assert_eq!(chat.pane(), ChatPane::Messages);
+        chat.focus_sessions();
+        assert_eq!(chat.pane(), ChatPane::Sessions);
+
+        chat.set_pane(ChatPane::Messages);
+        assert_eq!(chat.pane(), ChatPane::Messages);
     }
 }

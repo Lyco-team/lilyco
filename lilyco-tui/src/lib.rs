@@ -8,7 +8,7 @@ pub mod view;
 pub mod widgets;
 
 pub use app::TuiApp;
-pub use chat::{ChatAction, ChatState};
+pub use chat::{ChatAction, ChatPane, ChatState};
 pub use component::{adapter_capabilities, supported_kinds};
 pub use config::{KeyAction, Keymap};
 pub use renderer::{AppState, FormRenderer, TuiRenderer};

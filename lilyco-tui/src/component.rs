@@ -1021,7 +1021,11 @@ pub fn render_with_theme(component: &Component, area: Rect, buf: &mut Buffer, th
         Component::Pagination { page, pages } => {
             write_row(buf, area, 0, &format!("第 {page} / {pages} 页"), dim(theme));
         }
-        Component::Sidebar { items, active } => {
+        Component::Sidebar {
+            items,
+            active,
+            selected,
+        } => {
             let block = Block::bordered().border_style(theme.border_style());
             let inner = block.inner(area);
             block.render(area, buf);
@@ -1029,9 +1033,20 @@ pub fn render_with_theme(component: &Component, area: Rect, buf: &mut Buffer, th
                 if index as u16 >= inner.height {
                     break;
                 }
-                let selected = active.as_deref() == Some(item.id.as_str());
-                let marker = if selected { "›" } else { " " };
-                let style = if selected {
+                let is_active = active.as_deref() == Some(item.id.as_str());
+                let is_selected = *selected == Some(index);
+                let prefix = match (is_selected, is_active) {
+                    (true, true) => "›● ",
+                    (true, false) => "› ",
+                    (false, true) => "● ",
+                    (false, false) => "  ",
+                };
+                let style = if is_selected {
+                    theme
+                        .text_style()
+                        .add_modifier(Modifier::REVERSED)
+                        .add_modifier(Modifier::BOLD)
+                } else if is_active {
                     cyan(theme).add_modifier(Modifier::BOLD)
                 } else {
                     theme.text_style()
@@ -1040,7 +1055,7 @@ pub fn render_with_theme(component: &Component, area: Rect, buf: &mut Buffer, th
                     buf,
                     inner,
                     index as u16,
-                    &format!("{marker} {}", item.label),
+                    &format!("{prefix}{}", item.label),
                     style,
                 );
             }
@@ -2427,6 +2442,74 @@ mod tests {
                 0
             ),
             0
+        );
+    }
+}
+
+#[cfg(test)]
+mod sidebar_tests {
+    use super::*;
+    use lilyco_core::view::NavItem;
+    use ratatui::buffer::Buffer;
+    use ratatui::layout::Rect;
+
+    fn items() -> Vec<NavItem> {
+        ["g1", "g2", "f1", "f2", "f3"]
+            .iter()
+            .map(|id| NavItem {
+                id: (*id).into(),
+                label: format!("[群] {id}"),
+            })
+            .collect()
+    }
+
+    fn buffer_text(buf: &Buffer, area: Rect) -> String {
+        let mut out = String::new();
+        for y in 0..area.height {
+            for x in 0..area.width {
+                out.push_str(buf.cell((x, y)).map_or(" ", |cell| cell.symbol()));
+            }
+            out.push('\n');
+        }
+        out
+    }
+
+    #[test]
+    fn sidebar_selected_renders_reverse_and_marker() {
+        let area = Rect::new(0, 0, 24, 7);
+        let mut buf = Buffer::empty(area);
+        // 第 3 项同时是 active 与 selected，验证前缀合并为 `›●`
+        render(
+            &Component::Sidebar {
+                items: items(),
+                active: Some("f1".into()),
+                selected: Some(2),
+            },
+            area,
+            &mut buf,
+        );
+        let out = buffer_text(&buf, area);
+        assert!(out.contains("›●"), "选中且 active 应合并前缀 ›●: {out}");
+
+        let selected_row = 3u16;
+        let cell = buf.cell((1, selected_row)).expect("选中行首格");
+        assert!(
+            cell.style().add_modifier.contains(Modifier::REVERSED),
+            "选中行应反色: {:?}",
+            cell.style()
+        );
+
+        let active_only = buf.cell((1, 2)).expect("active 行首格");
+        assert!(
+            !active_only
+                .style()
+                .add_modifier
+                .contains(Modifier::REVERSED),
+            "未选中的 active 行不应反色"
+        );
+        assert!(
+            buffer_text(&buf, area).contains('●'),
+            "active 行应有 ● 前缀"
         );
     }
 }

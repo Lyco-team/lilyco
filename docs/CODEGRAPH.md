@@ -85,10 +85,10 @@ Windows 包在 `tests/notices.py` 对 `packaging/webview2-sdk.json` 固定的官
 
 | crate | 版本 | 依赖 | 职责一句话 |
 |---|---|---|---|
-| `lilyco-core` | 0.3.4 | serde/thiserror，`ui-schema` 可选 schemars | 领域模型、执行校验、UI 动作（`UiAction`）、图片语义组件与 Web 数据契约 |
+| `lilyco-core` | 0.3.5 | serde/thiserror，`ui-schema` 可选 schemars | 领域模型、执行校验、UI 动作（`UiAction`）、图片语义组件与 Web 数据契约 |
 | `lilyco-macros` | 0.3.1 | syn/quote | `#[derive(App)]` / `#[derive(ValueEnum)]` 代码生成，可嵌入应用语言包 |
 | `lilyco-cli` | 0.3.1 | core + clap | 参数类型、分组帮助、面向人员和程序的输出 |
-| `lilyco-tui` | 0.3.6 | core + ratatui + syntect（纯 Rust）；可选 `image` feature（ratatui-image 9 / image） | 表单状态机、语义视图渲染、聊天模板（焦点/选择/输入/确认/intent）、keymap/theme 外置、代码块语法高亮、图片图形/降级 |
+| `lilyco-tui` | 0.3.7 | core + ratatui + syntect（纯 Rust）；可选 `image` feature（ratatui-image 9 / image） | 表单状态机、语义视图渲染、聊天模板（会话/消息双焦点、选择、输入、确认、intent）、keymap/theme 外置、代码块语法高亮、图片图形/降级 |
 | `lilyco-gui` | 0.3.3 | core + axum/tokio + toml | 默认 shadcn/ui、双语资源、SSE 与 Agent 自描述 |
 | `lilyco-mcp` | 0.3.0 | core（零额外依赖） | MCP 2024-11-05 stdio 服务器 + 进度通知 |
 | `lilyco-tauri` | 0.3.2 | Tauri + lbin sidecar | Office 原生选文件、拖放、双语界面和结果 |
@@ -119,7 +119,7 @@ Android/Termux：`lilyco --no-default-features` 剩 CLI+MCP（crossterm/axum 被
 | `spawn()` / `execute()` | `lilyco-core/src/executor.rs:35,92` | **唯一执行宿主**：后台线程 + 进度 channel |
 | `struct Task` | `lilyco-core/src/executor.rs:20` | `cancel` + `rx` + `handle` |
 | `enum Progress` | `lilyco-core/src/progress.rs:10` | Started/Tick/Log/Telemetry/Done/Error/**View**，serde tag=`type` |
-| `enum Component` | `lilyco-core/src/view.rs:136` | 52 个语义视图组件（snake_case `kind`，容器带 `children`）；后端只声明，前端按 kind 渲染 |
+| `enum Component` | `lilyco-core/src/view.rs:136` | 52 个语义视图组件（snake_case `kind`，容器带 `children`）；后端只声明，前端按 kind 渲染；`Sidebar { items, active, selected }` 支持 yazi 式选中高亮 |
 | `struct ViewSlot` | `lilyco-core/src/view.rs:497` | 静态槽位：`#[view(id,title,kind)]` → `App::views()` → `run_registry --schema` 的 `views` |
 | `struct ThemeSpec` / `enum ThemePreset` / `struct AdapterCapabilities` | `lilyco-core/src/theme.rs:14,104,284` | 10 年期 UI 主题与多框架适配器契约（10 套主流框架预设 + CSS/JSON 导出 + 协议主版本兼容与优雅降级） |
 | `Context` | `lilyco-core/src/context.rs` | handler 上报进度：`emit:71` `tick:81` `log:92` `done:100` `is_cancelled:76` `view:131` `view_progress:139` |
@@ -142,12 +142,13 @@ Android/Termux：`lilyco --no-default-features` 剩 CLI+MCP（crossterm/axum 被
 ### lilyco-tui（状态机 + 视图适配器 + 聊天模板，八文件）
 | 符号 | 位置 | 说明 |
 |---|---|---|
-| `struct ViewState` | `lilyco-tui/src/view.rs` | 静态 `ViewSlot` + 运行时 `Component`（同 id 覆盖）；超视口时裁剪 + 右侧滚动条，`j/k`、`PgUp/PgDn`、`Home` 滚动；`apply_chat_state()` 递归写回嵌套 `MessageList/Composer` |
-| `struct ChatState` | `lilyco-tui/src/chat.rs` | 焦点/选择/插入态/草稿 + `ChatAction` intent 队列（下标夹紧，不 panic） |
+| `struct ViewState` | `lilyco-tui/src/view.rs` | 静态 `ViewSlot` + 运行时 `Component`（同 id 覆盖）；超视口时裁剪 + 右侧滚动条，`j/k`、`PgUp/PgDn`、`Home` 滚动；`apply_chat_state()` 递归写回嵌套 `MessageList/Composer/Sidebar` |
+| `struct ChatState` | `lilyco-tui/src/chat.rs` | 焦点/选择/插入态/草稿 + `ChatAction` intent 队列；`pane: ChatPane`（Sessions/Messages 焦点栏）+ `session_selected/session_count`（会话下标夹紧，不 panic） |
+| `enum ChatPane` | `lilyco-tui/src/chat.rs` | 会话栏 / 消息栏焦点；`Tab` 切换，`h/l` 直达；`j/k/g/G/Ctrl+d/u` 按焦点作用到 `session_selected` 或消息选择 |
 | `struct Keymap` | `lilyco-tui/src/config.rs` | `keymap.toml` 外置键位（XDG/HOME，解析失败回退默认） |
 | `struct Theme` | `lilyco-tui/src/theme.rs` | `theme.toml` 外置令牌（命名色/#RRGGBB，失败回退 `Color::Reset`） |
 | `component::render()` / `measure()` | `lilyco-tui/src/component.rs` | `Component` 各变体的终端渲染与高度测量；`MessageList` 正文支持 Markdown 子集（`wrap_body_styled`），围栏代码块用 syntect（纯 Rust）高亮；`Image` 在 `image` feature 下用 ratatui-image 图形渲染，否则降级 `[图片] alt` + 截断 src；适配器能力见 `adapter_capabilities()` |
-| `render_running_with_view()` | `lilyco-tui/src/renderer.rs` | Running 状态有视图时上半区渲染 ViewState，底部保留进度与取消提示 |
+| `render_running_with_view()` | `lilyco-tui/src/renderer.rs` | Running 状态有视图时上半区渲染 ViewState，底部保留进度与取消提示；`hint` 参数按焦点栏替换底部按键提示 |
 | `enum AppState` | `lilyco-tui/src/renderer.rs:43` | CommandSelect → Form → Confirm → Running → Done/Error |
 | `struct TuiApp` | `lilyco-tui/src/app.rs:13` | `new():33` 单命令；`new_multi():49` 多命令（mininterface picker 模式） |
 | `handle_event()` | `lilyco-tui/src/app.rs:85` | 按状态分发；帮助窗口隔离焦点，Alt+↑/↓ 可跳过路径补全 |

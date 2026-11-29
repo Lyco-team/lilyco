@@ -8,7 +8,7 @@ use lilyco_core::action::UiAction;
 use lilyco_core::schema::CommandSchema;
 use lilyco_core::view::{Component, ViewSlot};
 
-use crate::chat::{ChatAction, ChatState};
+use crate::chat::{ChatAction, ChatPane, ChatState};
 use crate::config::{KeyAction, Keymap};
 use crate::renderer::{self, AppState, FormRenderer};
 use crate::theme::Theme;
@@ -167,6 +167,10 @@ impl TuiApp {
 
     /// 写入运行时视图组件（同 id 覆盖）
     pub fn apply_view(&mut self, id: impl Into<String>, component: Component) {
+        if let Component::Sidebar { items, .. } = &component {
+            let count = items.len();
+            self.chat.set_session_count(count);
+        }
         self.view.apply(id, component);
         self.sync_chat_limit();
         self.sync_view_chat_state();
@@ -178,7 +182,13 @@ impl TuiApp {
             self.chat.selected(),
             self.chat.draft(),
             self.chat.is_insert(),
+            self.chat.session_selected(),
         );
+    }
+
+    /// 当前视图中第一个 Sidebar 的条目数
+    fn sidebar_len(&self) -> Option<usize> {
+        self.view.iter_components().find_map(sidebar_len)
     }
 
     /// 当前视图中第一个 MessageList 的消息条数
@@ -249,11 +259,18 @@ impl TuiApp {
                 if self.view.is_empty() {
                     renderer::render_running(&self.form, area, buf);
                 } else {
+                    // 只有存在会话侧栏时才展示按栏切换的按键提示，旧视图保持原提示
+                    let hint = if self.sidebar_len().is_some() {
+                        chat_hint(self.chat.pane())
+                    } else {
+                        ""
+                    };
                     renderer::render_running_with_view(
                         &self.form,
                         &self.view,
                         self.pending_actions.len(),
                         self.chat.pending_confirm(),
+                        hint,
                         &self.theme,
                         area,
                         buf,
@@ -498,10 +515,31 @@ impl TuiApp {
     }
 
     fn handle_running_normal_event(&mut self, key: KeyEvent, was_g: bool) -> bool {
+        use KeyCode::*;
+
+        // 栏切换：Tab 双向切换，h/← 回会话栏，l/→ 去消息栏
+        if key.code == Tab {
+            self.chat.toggle_pane();
+            return true;
+        }
+        if key.code == Char('h') || key.code == Left {
+            self.chat.focus_sessions();
+            return true;
+        }
+        if key.code == Char('l') || key.code == Right {
+            self.chat.focus_messages();
+            return true;
+        }
+
+        // 只有视图里真有 Sidebar 且焦点在会话栏时才把方向键交给会话列表；
+        // 否则退回原有的消息选择 / 整页滚动行为（无侧栏的旧视图不受影响）。
+        let sessions = self.chat.pane() == ChatPane::Sessions && self.sidebar_len().is_some();
         let limit = self.message_list_limit();
 
         if self.keymap.is(KeyAction::SelectNext, key) {
-            if let Some(limit) = limit {
+            if sessions {
+                self.chat.session_next();
+            } else if let Some(limit) = limit {
                 self.chat.select_next(limit);
             } else {
                 self.view.scroll_by(1);
@@ -509,7 +547,9 @@ impl TuiApp {
             return true;
         }
         if self.keymap.is(KeyAction::SelectPrev, key) {
-            if limit.is_some() {
+            if sessions {
+                self.chat.session_prev();
+            } else if limit.is_some() {
                 self.chat.select_prev();
             } else {
                 self.view.scroll_by(-1);
@@ -517,7 +557,9 @@ impl TuiApp {
             return true;
         }
         if self.keymap.is(KeyAction::SelectTop, key) {
-            if limit.is_some() {
+            if sessions {
+                self.chat.session_top();
+            } else if limit.is_some() {
                 self.chat.select_top();
             } else {
                 self.view.reset_scroll();
@@ -525,13 +567,19 @@ impl TuiApp {
             return true;
         }
         if self.keymap.is(KeyAction::SelectBottom, key) {
-            if let Some(limit) = limit {
+            if sessions {
+                self.chat.session_bottom();
+            } else if let Some(limit) = limit {
                 self.chat.select_bottom(limit);
             }
             return true;
         }
         if self.keymap.is(KeyAction::HalfPageDown, key) {
-            if let Some(limit) = limit {
+            if sessions {
+                for _ in 0..10 {
+                    self.chat.session_next();
+                }
+            } else if let Some(limit) = limit {
                 self.chat.half_page_down(limit);
             } else {
                 self.view.scroll_by(10);
@@ -539,19 +587,31 @@ impl TuiApp {
             return true;
         }
         if self.keymap.is(KeyAction::HalfPageUp, key) {
-            if limit.is_some() {
+            if sessions {
+                for _ in 0..10 {
+                    self.chat.session_prev();
+                }
+            } else if limit.is_some() {
                 self.chat.half_page_up();
             } else {
                 self.view.scroll_by(-10);
             }
             return true;
         }
-        if key.code == KeyCode::PageDown {
+        if key.code == PageDown {
             self.view.scroll_by(10);
             return true;
         }
-        if key.code == KeyCode::PageUp {
+        if key.code == PageUp {
             self.view.scroll_by(-10);
+            return true;
+        }
+        if key.code == Enter {
+            // 会话栏 Enter 打开选中会话；消息栏 Enter 不产生动作
+            if sessions {
+                let index = self.chat.session_selected();
+                self.queue_action(ChatAction::Open(index));
+            }
             return true;
         }
         if self.keymap.is(KeyAction::Insert, key) {
@@ -562,13 +622,16 @@ impl TuiApp {
             // Normal 模式不发送；发送必须经宿主 / 权限门
             return true;
         }
-        if let Some(action) = self.normal_chat_action(key) {
-            if action.requires_confirm() {
-                self.chat.request_confirm(action);
-            } else {
-                self.queue_action(action);
+        // 消息动作只在消息栏焦点下生效，避免会话栏里误触
+        if !sessions {
+            if let Some(action) = self.normal_chat_action(key) {
+                if action.requires_confirm() {
+                    self.chat.request_confirm(action);
+                } else {
+                    self.queue_action(action);
+                }
+                return true;
             }
-            return true;
         }
         if self.keymap.is(KeyAction::Cancel, key) {
             self.cancel_running();
@@ -576,9 +639,11 @@ impl TuiApp {
         }
 
         // 兼容旧 `gg`：默认 keymap 的顶键是 Home，这里保留双 g 别名
-        if key.code == KeyCode::Char('g') {
+        if key.code == Char('g') {
             if was_g {
-                if limit.is_some() {
+                if sessions {
+                    self.chat.session_top();
+                } else if limit.is_some() {
                     self.chat.select_top();
                 } else {
                     self.view.reset_scroll();
@@ -751,6 +816,43 @@ fn message_list_len(component: &Component) -> Option<usize> {
     }
 }
 
+/// 递归查找第一个 Sidebar 的条目数
+fn sidebar_len(component: &Component) -> Option<usize> {
+    match component {
+        Component::Sidebar { items, .. } => Some(items.len()),
+        Component::Card { children, .. }
+        | Component::Section { children, .. }
+        | Component::ScrollArea { children, .. }
+        | Component::AspectRatio { children, .. }
+        | Component::Collapsible { children, .. }
+        | Component::Tooltip { children, .. }
+        | Component::Form { children, .. }
+        | Component::Dialog { children, .. }
+        | Component::Sheet { children, .. }
+        | Component::Drawer { children, .. }
+        | Component::Popover { children, .. }
+        | Component::Pane { children, .. } => children.iter().find_map(sidebar_len),
+        Component::Resizable { start, end, .. } => {
+            start.iter().chain(end.iter()).find_map(sidebar_len)
+        }
+        Component::Tabs { items, .. } => items
+            .iter()
+            .find_map(|item| item.children.iter().find_map(sidebar_len)),
+        Component::Carousel { items, .. } => items
+            .iter()
+            .find_map(|item| item.children.iter().find_map(sidebar_len)),
+        _ => None,
+    }
+}
+
+/// 当前焦点栏对应的底部操作提示
+fn chat_hint(pane: ChatPane) -> &'static str {
+    match pane {
+        ChatPane::Sessions => "Tab 切栏 · j/k 选择 · Enter 打开 · i 输入 · q 退出",
+        ChatPane::Messages => "Tab 切栏 · j/k 滚动 · i 输入 · q 退出",
+    }
+}
+
 // ── 路径补全辅助 ──────────────────────────────────────────
 
 /// 拆分路径输入为（目录前缀, 文件名前缀），兼容 `/` 与 `\` 分隔符
@@ -830,6 +932,28 @@ mod tests {
             entries: entries(count),
             selected,
             unread: None,
+        }
+    }
+
+    /// 会话侧栏：2 群 + 3 友，用于验证 yazi 式导航
+    fn sidebar(selected: Option<usize>) -> Component {
+        let items = vec![
+            ("g1", "[群] 兰雀群"),
+            ("g2", "[群] 技术群"),
+            ("f1", "[友] 阿岚"),
+            ("f2", "[友] 小雀"),
+            ("f3", "[友] 老树"),
+        ]
+        .into_iter()
+        .map(|(id, label)| lilyco_core::view::NavItem {
+            id: id.into(),
+            label: label.into(),
+        })
+        .collect();
+        Component::Sidebar {
+            items,
+            active: Some("g1".into()),
+            selected,
         }
     }
 
@@ -1096,5 +1220,83 @@ mod tests {
         );
         assert!(app.pending_actions.is_empty());
         assert!(app.drain_actions().is_empty());
+    }
+
+    #[test]
+    fn tab_toggles_pane_and_h_to_sessions() {
+        let mut app = running_app();
+        app.apply_view("sidebar", sidebar(None));
+
+        assert_eq!(app.chat.pane(), ChatPane::Sessions, "默认焦点在会话栏");
+        app.handle_event(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        assert_eq!(app.chat.pane(), ChatPane::Messages, "Tab 切到消息栏");
+        app.handle_event(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        assert_eq!(app.chat.pane(), ChatPane::Sessions, "Tab 再切回会话栏");
+
+        app.handle_event(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::NONE));
+        assert_eq!(app.chat.pane(), ChatPane::Messages, "l 去消息栏");
+        app.handle_event(KeyEvent::new(KeyCode::Char('h'), KeyModifiers::NONE));
+        assert_eq!(app.chat.pane(), ChatPane::Sessions, "h 回会话栏");
+        app.handle_event(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE));
+        assert_eq!(app.chat.pane(), ChatPane::Sessions, "Left 回会话栏");
+        app.handle_event(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.chat.pane(), ChatPane::Messages, "Right 去消息栏");
+    }
+
+    #[test]
+    fn enter_in_sessions_queues_open_index() {
+        let mut app = running_app();
+        app.apply_view("sidebar", sidebar(Some(0)));
+
+        app.handle_event(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE));
+        app.handle_event(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE));
+        assert_eq!(app.chat.session_selected(), 2, "j 两次选中第 3 项");
+
+        app.handle_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(
+            app.drain_actions(),
+            vec![ChatAction::Open(2)],
+            "会话栏 Enter 应入队 Open(选中下标)"
+        );
+    }
+
+    #[test]
+    fn enter_in_messages_queues_nothing() {
+        let mut app = running_app();
+        app.apply_view("sidebar", sidebar(Some(0)));
+        app.apply_view("messages", message_list(3, None));
+
+        app.handle_event(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        assert_eq!(app.chat.pane(), ChatPane::Messages);
+        app.handle_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+
+        assert!(
+            app.drain_actions().is_empty(),
+            "消息栏 Enter 不产生任何动作"
+        );
+        assert!(app.chat.pending_confirm().is_none());
+        assert_eq!(*app.state(), AppState::Running);
+    }
+
+    #[test]
+    fn insert_mode_still_sends_after_pane_change() {
+        let mut app = running_app();
+        app.apply_view("sidebar", sidebar(None));
+        app.apply_view("composer", composer("", ComposerMode::Normal));
+
+        // 先切到消息栏，再进插入模式输入并发送
+        app.handle_event(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        app.handle_event(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE));
+        assert!(app.chat.is_insert(), "i 仍能进入插入模式");
+        app.handle_event(KeyEvent::new(KeyCode::Char('好'), KeyModifiers::NONE));
+        app.handle_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+
+        assert_eq!(
+            app.drain_actions(),
+            vec![ChatAction::Send("好".into())],
+            "插入模式 Enter 仍是 Send"
+        );
+        assert_eq!(app.chat.draft(), "");
+        assert!(!app.chat.is_insert());
     }
 }

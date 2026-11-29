@@ -344,11 +344,15 @@ pub fn render_running(fr: &FormRenderer, area: Rect, buf: &mut Buffer) {
 }
 
 /// 渲染 Running 状态与语义视图：有视图时上半区交给 `ViewState`，底部保留进度与取消提示
+///
+/// `hint` 非空时替代默认的滚动提示，用来按焦点栏展示可用按键。
+#[allow(clippy::too_many_arguments)]
 pub fn render_running_with_view(
     fr: &FormRenderer,
     view: &ViewState,
     pending: usize,
     confirm: Option<&ChatAction>,
+    hint: &str,
     theme: &Theme,
     area: Rect,
     buf: &mut Buffer,
@@ -374,8 +378,13 @@ pub fn render_running_with_view(
             (f64::from(percent) * 100.0).round() as u16
         ));
     }
-    if view.needs_scrollbar(content.width, content.height) {
-        footer.push_str(" · j/k 滚动");
+    if hint.is_empty() {
+        if view.needs_scrollbar(content.width, content.height) {
+            footer.push_str(" · j/k 滚动");
+        }
+    } else {
+        footer.push_str(" · ");
+        footer.push_str(hint);
     }
     if pending > 0 {
         footer.push_str(&format!(" · 待发送 {pending}"));
