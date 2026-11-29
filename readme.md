@@ -4,7 +4,40 @@
 
 # Lilyco
 
-**One struct. Four interfaces (CLI / TUI / Web / MCP). Zero boilerplate. Cross-platform (Windows / Linux / Android).**
+**The universal software framework for the AI era.**
+
+**面向 AI 时代的通用软件框架。**
+
+**Build new AI-native software. Bring existing software and games into the AI era.**
+
+LYCO Team's mission is to accelerate **Token 2 Anything**: let intelligence flow into the real world, reduce repetitive computer operation, and give humans more freedom. 让智能流动，让人类远离重复操作。
+
+Lilyco currently provides a shared Rust command schema and execution runtime for **CLI, TUI, Web UI and MCP**. One struct can already expose a tool to humans and agents; CLI + MCP are available without optional UI features. The next direction is a low-intrusion, type-safe, Axum-inspired API and authorized integration of existing software and games — not a requirement to rewrite every application.
+
+| Direction | Focus |
+|---|---|
+| Native | Build new software with one capability contract and multiple interfaces. |
+| Bridge | Integrate existing apps and games through official APIs, plugins, CLI, SDK/FFI or permitted source adaptation. Rewrite only when worthwhile. |
+| Trust | Share validation, authorization, execution, progress and structured results; preserve stable IDs across locales. |
+
+These are development goals, not claims of already implemented universal integration. Existing derive and registry APIs remain the compatibility baseline.
+
+- [Vision and roadmap / 愿景与路线](docs/VISION.md)
+- [15 API design candidates / 15 种 API 代码风格](docs/API-DESIGN-RFC.md) — draft, not released APIs.
+
+### API direction (proposal, not yet implemented)
+
+```rust,ignore
+fn hello(name: String) -> String {
+    format!("Hello, {name}")
+}
+
+Router::new()
+    .command("hello", arg::<String>("name"), hello)
+    .run()?;
+```
+
+The proposal keeps business functions independent of UI and locale resources. The existing working derive example follows below.
 
 [![Crates.io](https://img.shields.io/crates/v/lilyco.svg)](https://crates.io/crates/lilyco)
 [![Docs.rs](https://docs.rs/lilyco/badge.svg)](https://docs.rs/lilyco)
@@ -13,11 +46,9 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/Lyco-team/lilyco/ci.yml?branch=main&label=CI)](https://github.com/Lyco-team/lilyco/actions)
 [![Release](https://img.shields.io/github/v/release/Lyco-team/lilyco)](https://github.com/Lyco-team/lilyco/releases)
 
-Lilyco is a Rust framework that generates **CLI**, **TUI**, **Web UI**, and a **standard MCP server** — from a single struct definition. Every app is an AI tool by default: agents (DeepSeek Harness, Claude Code, Cursor…) call it directly through MCP or JSON-stream. Same binary runs on Windows, Linux, and Android (Termux).
-
 ---
 
-## Quick Start (5-Minute Copy-Paste)
+## Quick Start — existing derive API (5-minute example)
 
 Add `lilyco` to your `Cargo.toml` (use `features = ["full"]` for CLI + TUI + Web + MCP, or omit features for headless CLI + MCP on Android/Termux):
 
