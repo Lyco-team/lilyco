@@ -7,7 +7,7 @@
 它同时是**新 app 的抄写模板** —— `main.rs` 的 registry 装配（含安全策略按调用面注入）
 就是每个新域该有的形状。
 
-- 仓库：`https://github.com/lilyco-42/lilyco`
+- 仓库：`https://github.com/Lyco-team/lilyco`
 - 二进制名：`lfiles`
 - 依赖：**无外部依赖**（纯 `std::fs`，不调用任何外部进程 → 无命令注入面）
 
@@ -25,13 +25,13 @@ cargo binstall lilyco-files
 ### 2. cargo install（源码编译）
 
 ```bash
-cargo install --git https://github.com/lilyco-42/lilyco lilyco-files
+cargo install --git https://github.com/Lyco-team/lilyco lilyco-files
 ```
 
 ### 3. 从仓库直接跑（开发）
 
 ```bash
-git clone https://github.com/lilyco-42/lilyco
+git clone https://github.com/Lyco-team/lilyco
 cd lilyco
 cargo run -p lilyco-files -- find --root . --pattern '*.jpg'
 ```

@@ -4,7 +4,7 @@ version.workspace = true
 edition = "2021"
 description = "Lilyco MCP server — expose Lilyco commands as Model Context Protocol tools over stdio"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/lilyco-42/lilyco"
+repository = "https://github.com/Lyco-team/lilyco"
 keywords = ["mcp", "ai", "llm", "tools", "protocol"]
 categories = ["development-tools"]
 

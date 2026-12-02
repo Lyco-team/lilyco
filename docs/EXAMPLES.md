@@ -184,7 +184,7 @@ laic --mcp                                                         # MCP：tools
 ```bash
 # ① 源码安装（今天唯一可用的方式，要 Rust stable 工具链；
 #    laic 分支合进 main 之前，先 git checkout laic）
-git clone https://github.com/lilyco-42/lilyco && cd lilyco
+git clone https://github.com/Lyco-team/lilyco && cd lilyco
 git checkout laic
 cargo install --path lilyco-aic
 

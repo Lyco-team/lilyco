@@ -4,7 +4,7 @@ version.workspace = true
 edition = "2021"
 description = "lilyco meta CLI — new / build / run / doc: the cargo-style developer loop for four-surface (CLI / TUI / Web / MCP) apps"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/lilyco-42/lilyco"
+repository = "https://github.com/Lyco-team/lilyco"
 keywords = ["cli", "mcp", "scaffold", "code-generator", "developer-tools"]
 categories = ["command-line-interface", "development-tools"]
 

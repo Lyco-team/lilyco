@@ -53,7 +53,7 @@ cargo run -p lilyco-ultra-ui --example serve -- 8090
 ## 3. 发布物
 
 - Release `ultra-v1`：源码包 + 使用说明 + `SHA256SUMS`
-- 在线文档：<https://lilyco-42.github.io/lilyco/> 的「可视化编排」章节
+- 在线文档：<https://lyco-team.github.io/lilyco/> 的「可视化编排」章节
 - 本仓库三篇细节文档：`docs/ULTRA-{DESIGNER,BLOCKS,GRAPH}.md`
 
 ## 4. 验收与已知限制

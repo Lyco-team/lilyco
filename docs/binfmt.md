@@ -3,7 +3,7 @@
 `lilyco-binfmt` 是 lilyco 框架的**第二个纯只读域二进制**：一个 `lbin` 挂「看一个文件到底是什么结构」
 这一整域的 13 条命令，照 `lilyco-files` 的样板获得 **CLI / TUI / Web / MCP** 四端 + AI 可调用。
 
-- 仓库：`https://github.com/lilyco-42/lilyco`
+- 仓库：`https://github.com/Lyco-team/lilyco`
 - 二进制名：`lbin`
 - 依赖：`object`（符号层）+ 自己写的字节走查（识别 / 成员表 / 分区图），**不执行、不解压、不写盘**
 - 安全级：**13 条命令全是 T0 只读**，MCP 的 `DenyElevated` 策略下照样放行

@@ -2,7 +2,7 @@
 
 为降低外部贡献者门槛、隔离 UI/应用重依赖并支持独立发版，Lilyco 生态采用「**框架底座 Monorepo + 主题应用独立仓**」架构，全部仓库统一标记 GitHub Topic **`lilyco`**：
 
-- **框架底座仓**：[`lilyco-42/lilyco`](https://github.com/lilyco-42/lilyco)（根目录精简为 `crates/`、`docs/`、`scripts/`、`site/`，仅保留 10 个核心 SDK crate）
+- **框架底座仓**：[`Lyco-team/lilyco`](https://github.com/Lyco-team/lilyco)（根目录精简为 `crates/`、`docs/`、`scripts/`、`site/`，仅保留 10 个核心 SDK crate）
 
 ## 独立主题仓（共 7 个，均带 `lilyco` Topic）
 

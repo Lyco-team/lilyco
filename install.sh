@@ -10,7 +10,7 @@
 # 幂等：重复运行不会重复下载/追加条目。完成后重启 dsh web 生效。
 set -euo pipefail
 
-REPO="lilyco-42/lilyco"
+REPO="Lyco-team/lilyco"
 BIN_DIR="${LILYCO_HOME:-$HOME/.lilyco}/bin"
 PROFILE="${LILYCO_PROFILE:-}"
 DRY_RUN=0

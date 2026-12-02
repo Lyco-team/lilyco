@@ -24,7 +24,7 @@ DOCS_OUT = DIST / "docs"
 
 PH = "\u0000"  # 行内占位符前缀
 CURRENT_BASE: pathlib.Path | None = None  # 当前正在渲染的 md（相对 docs/ui）
-GH_BLOB = "https://github.com/lilyco-42/lilyco/blob/main/"
+GH_BLOB = "https://github.com/Lyco-team/lilyco/blob/main/"
 
 # ── 零依赖语法高亮（构建期完成，页面不跑 JS） ──────────────
 

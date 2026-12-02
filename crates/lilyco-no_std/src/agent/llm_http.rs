@@ -412,7 +412,7 @@ fn post(config: &Config, body: &str) -> Result<String, String> {
             "Authorization",
             &::std::format!("Bearer {}", config.api_key),
         )
-        .set("HTTP-Referer", "https://github.com/lilyco-42/lilyco")
+        .set("HTTP-Referer", "https://github.com/Lyco-team/lilyco")
         .set("X-Title", "Tiny Agent")
         .timeout(std::time::Duration::from_secs(90))
         .send_string(body);

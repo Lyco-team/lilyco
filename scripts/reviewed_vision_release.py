@@ -15,7 +15,7 @@ import urllib.request
 from urllib.parse import urlsplit
 import zipfile
 
-REPO = 'lilyco-42/lilyco'
+REPO = 'Lyco-team/lilyco'
 PREFIX = 'Lain42-Vision-Studio/'
 MAX_ARCHIVE = 200 * 1024 * 1024
 

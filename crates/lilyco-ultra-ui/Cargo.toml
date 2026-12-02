@@ -4,7 +4,7 @@ version.workspace = true
 edition = "2021"
 description = "Lilyco Ultra UI — Excel-style declarative JSON → React UI. Validates the lilyco framework's low-code approach."
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/lilyco-42/lilyco"
+repository = "https://github.com/Lyco-team/lilyco"
 keywords = ["web", "gui", "react", "low-code", "json"]
 categories = ["web-programming", "gui"]
 

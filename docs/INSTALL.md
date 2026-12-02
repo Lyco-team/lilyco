@@ -18,8 +18,8 @@ lilyco-core = "0.2"       # derive(App) 宏展开需要
 
 ```toml
 [dependencies]
-lilyco = { git = "https://github.com/lilyco-42/lilyco", rev = "9f04615905cb66a15cc9bd0859ad1e8f3cb2c7b3" } # git 依赖锁 rev（守则 2）
-lilyco-core = { git = "https://github.com/lilyco-42/lilyco" }
+lilyco = { git = "https://github.com/Lyco-team/lilyco", rev = "9f04615905cb66a15cc9bd0859ad1e8f3cb2c7b3" } # git 依赖锁 rev（守则 2）
+lilyco-core = { git = "https://github.com/Lyco-team/lilyco" }
 ```
 
 ---

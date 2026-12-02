@@ -9,7 +9,7 @@ dsh 的能力扩展单元是 cordis 插件；外部 Rust 二进制经官方 [`@d
 ### 一键接入
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/lilyco-42/lilyco/HEAD/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Lyco-team/lilyco/HEAD/install.sh | bash
 ```
 
 脚本自动：下载 release 二进制 → 安装 `dsh-mcp-client` 插件 → 写 profile patch。重启 dsh web 后，模型获得：

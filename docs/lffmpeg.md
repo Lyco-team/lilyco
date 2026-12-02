@@ -4,7 +4,7 @@
 一个 ffmpeg 包装命令，天然获得 **CLI / TUI / Web / MCP** 四种界面 + **AI 可调用**，
 全程报告实时进度、支持取消，跨平台（含 Android/Termux）。
 
-- 仓库：`https://github.com/lilyco-42/lilyco`
+- 仓库：`https://github.com/Lyco-team/lilyco`
 - 二进制名：`lffmpeg`
 - 依赖：系统 `ffmpeg`（必须在 PATH 上）；`ffprobe` 仅用于计算完成百分比，缺失时自动降级为不确定进度。
 
@@ -17,7 +17,7 @@
 ```bash
 cargo install --path lilyco-ffmpeg     # 仓库内
 cargo install lilyco-ffmpeg            # crates.io（当前版本 0.1.0）
-cargo install --git https://github.com/lilyco-42/lilyco lilyco-ffmpeg   # 跟着 main 走
+cargo install --git https://github.com/Lyco-team/lilyco lilyco-ffmpeg   # 跟着 main 走
 ```
 
 ### 2. cargo binstall（尚未达到，先按源码装）
@@ -36,7 +36,7 @@ cargo binstall lilyco-ffmpeg   # 目前会 404 并回退源码编译
 ### 3. 从仓库直接跑（开发）
 
 ```bash
-git clone https://github.com/lilyco-42/lilyco
+git clone https://github.com/Lyco-team/lilyco
 cd lilyco
 cargo run -p lilyco-ffmpeg -- --input a.mp4 --output b.mp4
 ```
