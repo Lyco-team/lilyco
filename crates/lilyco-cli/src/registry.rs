@@ -4,6 +4,7 @@
 //! 执行宿主仍是 `core::executor`，本模块只负责「怎么把事件说给人听」。
 
 use clap::{Arg, ArgAction, Command};
+use std::io::IsTerminal;
 
 use lilyco_core::prelude::*;
 
@@ -166,8 +167,8 @@ pub(crate) fn drain_events(task: Task, output_format: OutputFormat) {
                         duration_ms,
                     } => {
                         if let Ok(r) = serde_json::to_string_pretty(result) {
-                            if r != "null" && r != "\"ok\"" && r.len() < 500 {
-                                println!("{r}");
+                            if r != "null" && r != "\"ok\"" {
+                                emit_result(&r);
                             }
                         }
                         eprintln!("\n  Done in {duration_ms}ms");
@@ -188,4 +189,29 @@ pub(crate) fn drain_events(task: Task, output_format: OutputFormat) {
         eprintln!("Error: {e:?}");
         std::process::exit(1);
     }
+}
+
+/// 交互终端里超大结果最多预览多少行。
+const TTY_PREVIEW_LINES: usize = 30;
+
+/// 把最终结果写进 stdout。
+///
+/// stdout 是数据通道：被管道、`>` 重定向或 Agent 调用时一律完整输出，绝不截断 ——
+/// 否则调用方拿到的是空输出，看起来像「命令查不到数据」。
+/// 只有 stdout 是交互终端且结果很大时才收缩为前 [`TTY_PREVIEW_LINES`] 行，
+/// 并在 stderr 提示完整结果的获取方式（`--json` / 重定向），避免刷屏。
+fn emit_result(rendered: &str) {
+    let is_tty = std::io::stdout().is_terminal();
+    if is_tty && rendered.lines().count() > TTY_PREVIEW_LINES {
+        let preview: Vec<&str> = rendered.lines().take(TTY_PREVIEW_LINES).collect();
+        println!("{}", preview.join("\n"));
+        eprintln!(
+            "  … 结果共 {} 字节 / {} 行，终端内仅预览前 {TTY_PREVIEW_LINES} 行；\
+             完整结果请加 --json（或用管道 / 重定向捕获）",
+            rendered.len(),
+            rendered.lines().count()
+        );
+        return;
+    }
+    println!("{rendered}");
 }
