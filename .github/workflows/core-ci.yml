@@ -1,0 +1,81 @@
+name: Core CI
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "Cargo.toml"
+      - "lilyco/**"
+      - "lilyco-core/**"
+      - "lilyco-serve/**"
+      - "lilyco-cli/**"
+      - "lilyco-tui/**"
+      - "lilyco-mcp/**"
+      - "lilyco-macros/**"
+      - ".github/workflows/core-ci.yml"
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "lilyco/**"
+      - "lilyco-core/**"
+      - "lilyco-serve/**"
+      - "lilyco-cli/**"
+      - "lilyco-tui/**"
+      - "lilyco-mcp/**"
+      - "lilyco-macros/**"
+      - ".github/workflows/core-ci.yml"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test-core:
+    name: Test Core (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Verify headless facade invariant (default = [])
+        run: cargo check -p lilyco --no-default-features
+      - name: Test Core 7 crates
+        run: >
+          cargo test
+          -p lilyco-core
+          -p lilyco-cli
+          -p lilyco-mcp
+          -p lilyco-macros
+          -p lilyco-serve
+          -p lilyco-tui
+      - name: Test lilyco facade with serve feature & examples
+        run: cargo test -p lilyco --features serve --all-targets
+
+  lint-and-docs:
+    name: Fmt, Clippy & Docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format check (Core crates)
+        run: >
+          cargo fmt --check
+          -p lilyco
+          -p lilyco-serve
+      - name: Clippy strict gate
+        run: >
+          cargo clippy --no-deps
+          -p lilyco --features serve
+          -p lilyco-serve
+          --all-targets -- -D warnings
+      - name: Rustdoc check (docs.rs readiness)
+        env:
+          RUSTDOCFLAGS: "-D rustdoc::broken_intra_doc_links"
+        run: cargo doc --no-deps -p lilyco --features serve -p lilyco-serve -p lilyco-core

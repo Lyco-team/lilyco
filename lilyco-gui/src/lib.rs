@@ -67,11 +67,13 @@ use crate::util::generate_id;
 
 // ── GuiRenderer ───────────────────────────────────────────
 
+#[derive(Default)]
 pub struct GuiRenderer {
     port: u16,
 }
 
 impl GuiRenderer {
+    /// Port 0 lets the OS allocate an available loopback port atomically.
     pub fn new(port: u16) -> Self {
         Self { port }
     }
@@ -81,6 +83,13 @@ impl GuiRenderer {
     /// 注意这条路的取消：GUI 拿不到 handler 的取消句柄（它藏在 runner 里），
     /// 所以页面的「取消」按钮不会出现。要取消请用 [`Self::serve_app`] / [`Self::serve_registry`]。
     pub async fn serve(&self, schema: CommandSchema, runner: RunnerFn) {
+        if let Err(error) = self.try_serve(schema, runner).await {
+            eprintln!("Lilyco GUI error: {error}");
+        }
+    }
+
+    /// Fallible custom-runner entry point.
+    pub async fn try_serve(&self, schema: CommandSchema, runner: RunnerFn) -> std::io::Result<()> {
         let state = Arc::new(AppState {
             schema: Arc::new(schema),
             registry: None,
@@ -90,7 +99,7 @@ impl GuiRenderer {
             token: generate_id(),
             cli: None,
         });
-        self.serve_state(state).await;
+        self.serve_state(state).await
     }
 
     /// 多命令形态：把整个 `Registry` 暴露为 Web 控制台
@@ -98,14 +107,30 @@ impl GuiRenderer {
     /// `GET /?cmd=xxx` 按命令渲染表单（页头下拉切换）；隐藏命令不在下拉中，
     /// 与 CLI help / MCP tools/list 语义一致。执行走 Registry 内的 handler。
     pub async fn serve_registry(&self, registry: Registry) {
-        self.serve_registry_inner(registry, true).await;
+        if let Err(error) = self.try_serve_registry(registry).await {
+            eprintln!("Lilyco GUI error: {error}");
+        }
     }
 
-    async fn serve_registry_inner(&self, registry: Registry, uses_subcommand: bool) {
+    /// Fallible registry entry point.
+    pub async fn try_serve_registry(&self, registry: Registry) -> std::io::Result<()> {
+        self.serve_registry_inner(registry, true).await
+    }
+
+    async fn serve_registry_inner(
+        &self,
+        registry: Registry,
+        uses_subcommand: bool,
+    ) -> std::io::Result<()> {
         let default_schema = registry
             .visible()
             .next()
-            .expect("serve_registry: registry has no visible commands")
+            .ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "registry has no visible commands",
+                )
+            })?
             .schema
             .clone();
         let state = Arc::new(AppState {
@@ -124,10 +149,18 @@ impl GuiRenderer {
                     uses_subcommand,
                 }),
         });
-        self.serve_state(state).await;
+        self.serve_state(state).await
     }
 
-    async fn serve_state(&self, state: Arc<AppState>) {
+    async fn bind(&self) -> std::io::Result<(tokio::net::TcpListener, String)> {
+        let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, self.port))
+            .await
+            .map_err(|error| std::io::Error::new(error.kind(), format!("cannot bind GUI to 127.0.0.1:{}: {error}; use LILYCO_PORT=0 for an automatic port", self.port)))?;
+        let url = format!("http://{}", listener.local_addr()?);
+        Ok((listener, url))
+    }
+
+    async fn serve_state(&self, state: Arc<AppState>) -> std::io::Result<()> {
         let app = Router::new()
             .route("/", get(shadcn::index))
             .route("/classic", get(index))
@@ -153,10 +186,7 @@ impl GuiRenderer {
             .with_state(state);
 
         // 只监听本机回环地址：本地 GUI 工具不需要暴露到局域网
-        let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{}", self.port))
-            .await
-            .unwrap();
-        let url = format!("http://localhost:{}", self.port);
+        let (listener, url) = self.bind().await?;
         eprintln!("Lilyco GUI ready: {url}");
 
         // Auto-open browser
@@ -170,7 +200,6 @@ impl GuiRenderer {
                 eprintln!("\nShutting down...");
             })
             .await
-            .unwrap();
     }
 
     /// Serve with a concrete `App` type. Auto-wires `from_args` + `run`
@@ -182,6 +211,16 @@ impl GuiRenderer {
     /// 而 `#[app]` 的单命令二进制是这套 GUI 最主要的用户形态 ——
     /// 走 RunnerFn 的话页面那颗「取消」每次只回一句 404，是个假承诺。
     pub async fn serve_app<A>(&self, schema: CommandSchema)
+    where
+        A: App + Send + 'static,
+    {
+        if let Err(error) = self.try_serve_app::<A>(schema).await {
+            eprintln!("Lilyco GUI error: {error}");
+        }
+    }
+
+    /// Fallible typed-app entry point.
+    pub async fn try_serve_app<A>(&self, schema: CommandSchema) -> std::io::Result<()>
     where
         A: App + Send + 'static,
     {
@@ -201,6 +240,45 @@ impl GuiRenderer {
         registry
             .register(command)
             .expect("serve_app: 空注册表不会拒绝它的第一条命令");
-        self.serve_registry_inner(registry, false).await;
+        self.serve_registry_inner(registry, false).await
+    }
+}
+
+#[cfg(test)]
+mod listener_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn automatic_ports_are_distinct_and_urls_match_listeners() {
+        let (first, first_url) = GuiRenderer::default().bind().await.unwrap();
+        let (second, second_url) = GuiRenderer::new(0).bind().await.unwrap();
+        let first_addr = first.local_addr().unwrap();
+        let second_addr = second.local_addr().unwrap();
+        assert!(first_addr.ip().is_loopback());
+        assert!(second_addr.ip().is_loopback());
+        assert_ne!(first_addr.port(), 0);
+        assert_ne!(first_addr.port(), second_addr.port());
+        assert_eq!(first_url, format!("http://{first_addr}"));
+        assert_eq!(second_url, format!("http://{second_addr}"));
+        tokio::net::TcpStream::connect(first_addr).await.unwrap();
+        tokio::net::TcpStream::connect(second_addr).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn occupied_explicit_port_returns_error_without_panicking() {
+        let (occupied, _) = GuiRenderer::new(0).bind().await.unwrap();
+        let port = occupied.local_addr().unwrap().port();
+        let error = GuiRenderer::new(port).bind().await.unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::AddrInUse);
+        assert!(error.to_string().contains("LILYCO_PORT=0"));
+    }
+
+    #[tokio::test]
+    async fn empty_registry_returns_error() {
+        let error = GuiRenderer::default()
+            .try_serve_registry(Registry::new())
+            .await
+            .unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
     }
 }

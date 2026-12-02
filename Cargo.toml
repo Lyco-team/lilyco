@@ -32,6 +32,7 @@ members = [
     "lilyco-license",
     "lilyco-permission",
     "lilyco-pay",
+    "lilyco-serve",
     "lilyco-web2cli",
 ]
 resolver = "2"
@@ -88,6 +89,7 @@ default-members = [
     "lilyco-license",
     "lilyco-permission",
     "lilyco-pay",
+    "lilyco-serve",
     "lilyco-web2cli",
     "lilyco-chatgpt",
 ]

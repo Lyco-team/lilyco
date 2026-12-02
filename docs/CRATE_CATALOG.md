@@ -65,3 +65,21 @@
 
 1. 公共基础 crate（`axum` / `tokio` / `serde` / `serde_json` / `thiserror` / `ring` / `base64` / `scraper` / `cookie` / `url`）统一在根目录 [Cargo.toml](../Cargo.toml) 的 `[workspace.dependencies]` 锁定版本，子 crate 一律写 `xxx.workspace = true`。
 2. **静态 musl 交叉编译红线**：面向华为云/Linux 生产部署的 crate 尽量选择纯 Rust 或关闭 C 分配器（如 `turso` 设 `default-features = false`、`reqwest` 用 `rustls-tls`），确保 `x86_64-unknown-linux-musl` 一键编出单文件静态二进制。
+
+
+---
+
+## 7. 无头 Axum REST 后端 + 独立现代前端（契约优先栈，`awesome-rust` 2026-12 实测）
+
+> **架构铁律**：CLI 表单式 GUI（`--gui`）仅作一次性脚本的零配置保底；面向真实交互产品，一律采用 **「无头 Axum REST + OpenAPI 3.1 (`lilyco-serve`)」+「独立现代前端（React/shadcn、Vue、Tauri、Android）」** 硬隔离。
+
+| 层级 | 推荐选型 | 许可 & 活跃度（2026-12 实测） | 仓库链接 | 在 Lilyco 中的角色 |
+|---|---|---|---|---|
+| **无头 HTTP 内核** | **`axum` (0.8)** + **`tower-http`** | MIT · 28k★ · 2026-11-30 | [tokio-rs/axum](https://github.com/tokio-rs/axum) · [tower-rs/tower-http](https://github.com/tower-rs/tower-http) | 唯一 HTTP 路由与 CORS/压缩/追踪中间件底座 |
+| **OpenAPI 3.1 生成** | **`utoipa` (5)** / **`lilyco-serve`** | Apache-2.0 · 4.1k★ · 2026-11-25 | [juhaku/utoipa](https://github.com/juhaku/utoipa) | 业务独立后端用 `utoipa`；`lilyco` `Registry` 域工具直接用 `lilyco-serve` 自动导出 `GET /openapi.json` |
+| **强类型入参校验** | **`validator`** / **`garde`** | MIT / Apache-2.0 · 2.5k★ / 916★ | [Keats/validator](https://github.com/Keats/validator) · [jprochazk/garde](https://github.com/jprochazk/garde) | 业务 DTO 字段级零信任校验（配合 `#[serde(deny_unknown_fields)]`） |
+| **限流与防刷** | **`tower-governor`** | MIT · 358★ | [benwis/tower-governor](https://github.com/benwis/tower-governor) | 商业网关/公网 API 必备 IP/Key 令牌桶限流 |
+| **认证与口令哈希** | **`jsonwebtoken`** + **`argon2`** | MIT / Apache-2.0 · 2.1k★ | [Keats/jsonwebtoken](https://github.com/Keats/jsonwebtoken) · [RustCrypto/password-hashes](https://github.com/RustCrypto/password-hashes) | JWT 签发验签与抗 GPU 暴力破解口令存储 |
+| **前端强类型契约生成** | **`openapi-typescript`** + **`openapi-fetch`** | MIT · 8.4k★ · 2026-11-29 | [openapi-ts/openapi-typescript](https://github.com/openapi-ts/openapi-typescript) | 一行命令从 `/openapi.json` 生成零 `any` TS 类型，彻底消灭手写接口层 |
+| **Rust→TS 直出（Tauri/轻契约）** | **`ts-rs`** / **`specta`** | MIT · 1.9k★ / 662★ · 2026-12-01 | [Aleph-Alpha/ts-rs](https://github.com/Aleph-Alpha/ts-rs) · [specta-rs/specta](https://github.com/specta-rs/specta) | Tauri IPC 或无 OpenAPI 场景下的零漂移类型导出 |
+| **交互式 API 文档** | **`Scalar`** | MIT · 16.5k★ · 2026-12-01 | [scalar/scalar](https://github.com/scalar/scalar) | 现代交互式 OpenAPI 3.1 调试文档（替代老旧 Swagger UI） |

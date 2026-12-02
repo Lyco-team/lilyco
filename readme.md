@@ -1,109 +1,115 @@
 <div align="center">
-  <img src="docs/banner.svg" width="720" alt="banner">
+  <img src="docs/banner.svg" width="720" alt="Lilyco Banner">
+
+  <h1>Lilyco</h1>
+
+  <p><strong>Write one macro-free Rust function. Ship CLI, headless OpenAPI 3.1 + SSE, and AI-safe MCP.</strong></p>
+  <p><strong>写一次无宏强类型 Rust 函数，自动派生 CLI、无头 OpenAPI 3.1 + SSE 服务与带安全门控的 MCP。</strong></p>
+
+  <p>
+    <a href="https://crates.io/crates/lilyco"><img src="https://img.shields.io/crates/v/lilyco.svg" alt="crates.io"></a>
+    <a href="https://docs.rs/lilyco"><img src="https://docs.rs/lilyco/badge.svg" alt="docs.rs"></a>
+    <a href="https://github.com/lilyco-42/lilyco/actions/workflows/core-ci.yml"><img src="https://github.com/lilyco-42/lilyco/actions/workflows/core-ci.yml/badge.svg" alt="Core CI"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg" alt="License"></a>
+    <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/rust-1.75%2B-orange.svg" alt="Rust"></a>
+  </p>
 </div>
 
-# Lilyco
-
-**One struct. Four interfaces (CLI / TUI / Web / MCP). Zero boilerplate. Cross-platform (Windows / Linux / Android).**
-
-[![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-1.75%2B-orange.svg)](https://www.rust-lang.org)
-[![CI](https://img.shields.io/github/actions/workflow/status/lilyco-42/lilyco/ci.yml?branch=main&label=CI)](https://github.com/lilyco-42/lilyco/actions)
-[![Release](https://img.shields.io/github/v/release/lilyco-42/lilyco)](https://github.com/lilyco-42/lilyco/releases)
-
-Lilyco is a Rust framework that generates **CLI**, **TUI**, **Web UI**, and a **standard MCP server** — from a single struct definition. Every app is an AI tool by default: agents (DeepSeek Harness, Claude Code, Cursor…) call it directly through MCP or JSON-stream. Same binary runs on Windows, Linux, and Android (Termux).
+> **Mission / 愿景**：将计算机前的一切重复工作和时间归还给人类（**Token 2 Anything**）——让业务逻辑只写一次，后端零 UI 耦合，人类前端（React/`shadcn/ui`、Vue、Tauri、Android）与 AI Agent 共享同一份强类型契约与 T0–T3 安全门控。
 
 ---
 
-## Quick Start
+## 30-Second Quick Start（零宏 · 100% IDE 补全 · 真实可运行）
 
 ```rust
 use lilyco::prelude::*;
 
-#[derive(App)]
-#[app(run = "run_compress")]
-struct ImgCompress {
-    #[arg(must_exist = true)]
-    input: PathBuf,
-    #[arg(default = 75, range = 1..=100)]
-    quality: u8,
-}
-
-fn run_compress(app: &ImgCompress, ctx: &Context) -> Result<serde_json::Value, AppError> {
-    // your logic here; ctx emits progress, logs, cancellation
-    Ok(serde_json::json!({ "done": true }))
+async fn greet_async(name: String, repeat: u8) -> Result<serde_json::Value, AppError> {
+    let line = format!("Hello, {name}!");
+    let lines: Vec<String> = (0..repeat).map(|_| line.clone()).collect();
+    Ok(serde_json::json!({ "greeting": lines.join(" "), "count": repeat }))
 }
 
 fn main() {
-    lilyco::run::<ImgCompress>();
+    let mut reg = Registry::new();
+    reg.register(
+        command("greet")
+            .about("Macro-free typed greeting")
+            .i18n(include_str!("../i18n/greet.toml")) // 外置中英双语 TOML，代码零硬编码文案
+            .input(arg::text("name").default_val("world".into()))
+            .input(arg::number::<u8>("repeat").range(1..=5).default_val(1))
+            .call_async(greet_async),
+    )
+    .expect("register command");
+
+    lilyco::run_registry("hello-serve", reg);
 }
 ```
 
-From one struct you get:
-- `imgpress --input photo.jpg --quality 50` — CLI
-- Interactive TUI form (when run in a terminal)
-- `imgpress --gui` — Web UI with SSE progress
-- `imgpress --mcp` — MCP stdio server (AI agents call it directly)
+直接运行仓库内自带的可运行示例 [lilyco/examples/hello_serve.rs](lilyco/examples/hello_serve.rs)：
 
----
-
-## Framework Crates
-
-| Crate | What it does |
-|---|---|
-| [`lilyco-core`](lilyco-core) | Context, Progress, AppError, traits |
-| [`lilyco-macros`](lilyco-macros) | `#[derive(App)]` — generates CLI/TUI/Web/MCP |
-| [`lilyco-cli`](lilyco-cli) | clap-based CLI front-end |
-| [`lilyco-tui`](lilyco-tui) | crossterm interactive form |
-| [`lilyco-gui`](lilyco-gui) | Web UI (SSE progress) |
-| [`lilyco-mcp`](lilyco-mcp) | MCP stdio server |
-| [`lilyco`](lilyco) | Facade — `lilyco::run::<T>()` dispatches all four ends |
-
-## Application Crates
-
-| Binary | Crate | What it does |
-|---|---|---|
-| `lbin` | [lilyco-binfmt](lilyco-binfmt) | Office file reader (docx/xlsx/pptx/odt) |
-| `lbrush` | [lilyco-brush](lilyco-brush) | Rust-native bash on Windows |
-| `lgrep` | [lilyco-grep](lilyco-grep) | Fast grep |
-| `lfiles` | [lilyco-files](lilyco-files) | File ops |
-| `lplc` | [lilyco-plc](lilyco-plc) | PLC / companion board control |
-| `lffmpeg` | [lilyco-ffmpeg](lilyco-ffmpeg) | ffmpeg transcode/resize/trim with live progress |
-| `lvision` | [lilyco-vision](lilyco-vision) | Vision / OCR |
-| `lsrt` | [lilyco-srt](lilyco-srt) | Auto-subtitle: faster-whisper ASR + ffmpeg burn-in |
-| `laic` | [lilyco-aic](lilyco-aic) | Alice in Cradle tooling |
-| `lpet` | [lilyco-pet](lilyco-pet) | Pet companion |
-| `lmpkg` | [lilyco-mpkg](lilyco-mpkg) | Memory package registry |
-| `lchatgpt` | [lilyco-chatgpt](lilyco-chatgpt) | ChatGPT account backend as a CLI: history, two quota pools, `ask` (chat quota by default, codex only with `--allow-codex`), optional login-state harvest from a running browser, and `serve` — an OpenAI-compatible endpoint other hosts (dsh) can use as a model provider |
-
-Install any app binary:
 ```bash
-cargo binstall lilyco-ffmpeg   # or lilyco-srt, lilyco-brush, ...
+# 1. CLI 终端调用（支持 --json 管道）
+cargo run -p lilyco --features serve --example hello_serve -- greet --name Lilyco --repeat 2 --json
+
+# 2. 无头 OpenAPI 3.1 + Scalar /docs + SSE 流式服务（零 UI，任意前端自由直连）
+cargo run -p lilyco --features serve --example hello_serve -- --serve
+# → OpenAPI 3.1: http://127.0.0.1:4810/openapi.json
+# → Scalar Docs: http://127.0.0.1:4810/docs
+
+# 3. MCP stdio 服务器（Claude / Antigravity / DSH 等 AI Agent 直接调用）
+cargo run -p lilyco --features serve --example hello_serve -- --mcp
+```
+
+前端一行命令从 `/openapi.json` 生成零 `any` 强类型 TypeScript 契约：
+
+```bash
+npx openapi-typescript http://127.0.0.1:4810/openapi.json -o src/api/schema.d.ts
 ```
 
 ---
 
-## Documentation
+## Why Lilyco?（架构取舍）
 
-- [Why Lilyco](docs/WHY.md) — the problem and design motivation
-- [Quick Start](docs/QUICKSTART.md) — full worked example (imgpress)
-- [Architecture](docs/ARCHITECTURE.md) — how the four ends dispatch
-- [Architecture detail](docs/ARCH-DETAIL.md) — design principles + ASCII diagram
-- [Crate Reference](docs/CRATE-REFERENCE.md) — core traits, types, macros, per-crate API
-- [Type → Widget mapping](docs/TYPE-WIDGET.md)
-- [AI Integration](docs/AI-INTEGRATION.md) — MCP, JSON Schema, progress protocol
-- [Examples](docs/EXAMPLES.md) — more apps built on lilyco
-- [UI Guidelines](docs/ui/README.md) — 入门介绍 + 手把手教程 + 设计语言 + 组件参考（内置 Web 端与 React 映射）
-- [DSH Integration](docs/DSH.md)
-- [Testing](docs/TESTING.md)
-- [Port Allocation](docs/PORT-ALLOCATION.md) — 4200 金融、4300 游戏…按用途分段；manager 段内分配、冲突漂移、`GET /api/ports` 预警
-- [Development Standards](docs/DEVELOPMENT-STANDARDS.md) — 模块五件套、测试矩阵、端口规则、发布三件套
-- [Installation](docs/INSTALL.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Research & references](docs/RESEARCH.md)
+| 能力 | 传统手写栈（Clap + Axum + MCP） | **Lilyco（无宏契约优先）** |
+| :--- | :--- | :--- |
+| **参数校验 & IDE 补全** | 宏属性无补全或各端重复校验 | `arg::text / number / path / choices` 纯 Rust 类型推导，`rust-analyzer` 100% 补全 |
+| **前端耦合度** | 后端拼 HTML 或 CLI 表单式 GUI 反人类 | **`lilyco-serve` 后端零 UI**：只吐 OpenAPI 3.1 + REST + SSE，React/`shadcn/ui`/Vue/Tauri 自由组合 |
+| **AI 权限安全** | 无统一安全分级，易误触发危险操作 | 内置 **T0 只读 / T1 需确认 / T2 需令牌 / T3 禁止远程**，CLI / HTTP / MCP 三端统一门控 |
+| **交付方式** | 需额外配 Nginx + Node.js | 支持 `static_dir = "./web/dist"`，单二进制同时托管 API 与编译好的前端 SPA |
 
 ---
 
-## License
+## Core Framework Crates（核心 6 件套）
 
-MIT OR Apache-2.0
+| Crate | Crates.io | 职责 |
+| :--- | :--- | :--- |
+| **`lilyco`** | `0.3.x` | 统一门面：`default = []`（纯 Rust 无头 CLI + MCP），按需启用 `features = ["serve", "tui", "web"]` |
+| **`lilyco-core`** | `0.3.x` | 唯一真相源：`CommandSchema`、`Registry`、统一 `executor`、T0–T3 `SafetyTier` |
+| **`lilyco-serve`** | `0.2.x` | 生产级无头 OpenAPI 3.1 + REST + SSE + Scalar `/docs` + 鉴权/限流/CORS/静态 SPA 托管 |
+| **`lilyco-cli`** | `0.3.x` | 基于 `clap` 的标准 CLI 与 `--schema` 能力导出 |
+| **`lilyco-tui`** | `0.3.x` | 基于 `ratatui` 的交互式终端表单 |
+| **`lilyco-mcp`** | `0.3.x` | MCP stdio 服务器，让 AI Agent 安全发现并调用所有可见能力 |
+
+> 兼容保留：`lilyco-macros`（`#[derive(App)]` 宏写法）与 `lilyco-gui`（零配置调试保底控制台）。完整生态选型见 [docs/CRATE_CATALOG.md](docs/CRATE_CATALOG.md)。
+
+---
+
+## Runnable Examples（开箱即用示例）
+
+- [hello_serve.rs](lilyco/examples/hello_serve.rs) — 30 秒无宏入门（CLI / OpenAPI 3.1 + Scalar / MCP）
+- [ops_gateway.rs](lilyco/examples/ops_gateway.rs) — 生产级运维网关（T0/T1/T3 `SafetyTier` 门控 + Bearer 鉴权 + SSE 流式输出）
+- [ai_agent_tool.rs](lilyco/examples/ai_agent_tool.rs) — AI Agent 与人类双端共享契约（同一注册表同时服务 `--mcp` 与 `--serve`）
+
+---
+
+## Real-World Showcase（真实生产样板）
+
+- **[lilyco-nlecloud](https://github.com/lilyco-42/lilyco-nlecloud)**：新大陆物联网云平台 100% 完整 Rust SDK（`nlecloud-core`）+ 五端工具 `lnle` + 无头 OpenAPI 3.1 服务 `lnle-server` + 独立 `React + shadcn/ui + Recharts` 实时传感器监控大屏（`openapi-typescript` 自动生成强类型契约），支持 `cargo binstall lilyco-nlecloud` 秒装。
+
+---
+
+## Community & License
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md)
+- Dual-licensed under **MIT OR Apache-2.0**（商业友好，无 AGPL/GPL 传染）。

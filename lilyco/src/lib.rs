@@ -80,8 +80,17 @@ use std::sync::Arc;
 #[doc(hidden)]
 pub use lilyco_core as __core;
 
-/// 常用导入（trait + 类型 + derive 宏）
+pub mod arg;
+mod command;
+pub use arg::{Arg, ArgValue, NumericArg};
+pub use command::{
+    command, CommandBuilder, TypedCommand1, TypedCommand2, TypedCommand3, TypedCommand4,
+};
+
+/// 常用导入（trait + 类型 + derive 宏 + 无宏强类型参数构造器）
 pub mod prelude {
+    pub use crate::arg;
+    pub use crate::{command, Arg, CommandBuilder};
     pub use lilyco_core::prelude::*;
     pub use lilyco_macros::{App, ValueEnum};
 }
@@ -98,6 +107,9 @@ pub enum Backend {
     Tui,
     #[cfg(feature = "web")]
     Web,
+    /// 无头 OpenAPI 3.1 + REST API 服务（`--serve` / LILYCO_UI=serve，后端零 UI）
+    #[cfg(feature = "serve")]
+    Serve,
     Mcp,
     /// JSON → React 生成器 playground（`--ultra` / LILYCO_UI=ultra）
     #[cfg(feature = "ultra")]
@@ -131,6 +143,10 @@ pub fn detect_backend(env: &Env) -> Backend {
     if env.args.iter().any(|a| a == "--gui" || a == "--web") {
         return Backend::Web;
     }
+    #[cfg(feature = "serve")]
+    if env.args.iter().any(|a| a == "--serve") {
+        return Backend::Serve;
+    }
     #[cfg(feature = "tui")]
     if env.args.iter().any(|a| a == "--tui") {
         return Backend::Tui;
@@ -143,6 +159,8 @@ pub fn detect_backend(env: &Env) -> Backend {
             "tui" => return Backend::Tui,
             #[cfg(feature = "web")]
             "web" | "gui" => return Backend::Web,
+            #[cfg(feature = "serve")]
+            "serve" | "openapi" => return Backend::Serve,
             "mcp" => return Backend::Mcp,
             #[cfg(feature = "ultra")]
             "ultra" => return Backend::Ultra,
@@ -189,10 +207,31 @@ pub fn run_with<A: App + Send + 'static>(backend: Backend) {
         }
         #[cfg(feature = "web")]
         Backend::Web => run_web::<A>(),
+        #[cfg(feature = "serve")]
+        Backend::Serve => serve_openapi(A::schema().name.as_str(), single_registry::<A>()),
         #[cfg(feature = "ultra")]
         Backend::Ultra => run_ultra(),
         Backend::Mcp => serve_mcp(single_registry::<A>()),
     }
+}
+
+/// 以无头 OpenAPI 3.1 + REST API 形态暴露整个注册表（后端零 UI，前端自由组合）
+#[cfg(feature = "serve")]
+pub fn serve_openapi(app_name: &str, registry: Registry) {
+    let port = std::env::var("LILYCO_PORT")
+        .ok()
+        .and_then(|s| s.parse::<u16>().ok())
+        .unwrap_or(4810);
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap_or_else(|e| {
+            eprintln!("tokio runtime error: {e}");
+            std::process::exit(1);
+        });
+    let renderer =
+        lilyco_serve::ServeRenderer::new(lilyco_serve::ServeConfig::localhost(app_name, port));
+    rt.block_on(renderer.serve(registry));
 }
 
 /// 以 MCP 服务器形态暴露整个注册表（多命令场景）
@@ -254,7 +293,7 @@ pub fn run_tui_registry(app_name: &str, registry: Registry) {
 /// `Registry` 各有一个多命令入口。命令可见性（`hidden`）在三端语义一致：
 /// 不出现在 CLI help、不在 TUI 选择页、不在 Web 下拉、不在 MCP `tools/list`。
 ///
-/// 监听端口取 `LILYCO_PORT`（默认 8080），只绑 127.0.0.1 并自动开浏览器。
+/// 监听端口取 `LILYCO_PORT`（默认 0，由系统分配空闲端口），只绑 127.0.0.1 并自动开浏览器。
 ///
 /// ```ignore
 /// lilyco::run_web_registry("imgtool", registry);
@@ -262,21 +301,20 @@ pub fn run_tui_registry(app_name: &str, registry: Registry) {
 pub fn run_web_registry(app_name: &str, registry: Registry) {
     #[cfg(feature = "web")]
     {
-        let port: u16 = std::env::var("LILYCO_PORT")
-            .ok()
-            .and_then(|p| p.parse().ok())
-            .unwrap_or(8080);
+        let port = web_port_or_exit();
         let rt = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
             .expect("tokio runtime");
         rt.block_on(async {
-            eprintln!("{app_name} Web UI: http://localhost:{port}");
-            lilyco_gui::GuiRenderer::new(port)
-                .serve_registry(registry)
-                .await;
+            if let Err(error) = lilyco_gui::GuiRenderer::new(port)
+                .try_serve_registry(registry)
+                .await
+            {
+                eprintln!("{app_name}: Web UI error: {error}");
+                std::process::exit(1);
+            }
         });
-        return;
     }
     #[cfg(not(feature = "web"))]
     {
@@ -314,6 +352,7 @@ pub fn run_registry(app_name: &str, registry: Registry) {
         stdin_is_terminal,
         stdout_is_terminal,
     ) {
+        #[cfg(feature = "tui")]
         let default_name = default.map(str::to_string);
         let policy: std::sync::Arc<dyn lilyco_core::safety::SafetyPolicy> =
             std::sync::Arc::new(lilyco_core::safety::Interactive);
@@ -417,6 +456,8 @@ pub fn run_registry_with_policy(
         Backend::Tui => run_tui_registry(app_name, registry),
         #[cfg(feature = "web")]
         Backend::Web => run_web_registry(app_name, registry),
+        #[cfg(feature = "serve")]
+        Backend::Serve => serve_openapi(app_name, registry),
         Backend::Mcp => serve_mcp(registry),
         // 特性关掉的后端（Android headless 等）→ CLI 兜底
         #[allow(unreachable_patterns)]
@@ -503,18 +544,38 @@ fn run_cli<A: App + Send + 'static>() {
 }
 
 #[cfg(feature = "web")]
+fn parse_web_port(value: Option<&str>) -> Result<u16, std::num::ParseIntError> {
+    value.map_or(Ok(0), str::parse)
+}
+
+#[cfg(feature = "web")]
+fn web_port_or_exit() -> u16 {
+    match std::env::var("LILYCO_PORT") {
+        Ok(value) => parse_web_port(Some(&value)).unwrap_or_else(|error| {
+            eprintln!("Invalid LILYCO_PORT: {error}; use 0 or a valid port number");
+            std::process::exit(1);
+        }),
+        Err(std::env::VarError::NotPresent) => 0,
+        Err(error) => {
+            eprintln!("Invalid LILYCO_PORT: {error}");
+            std::process::exit(1);
+        }
+    }
+}
+
+#[cfg(feature = "web")]
 fn run_web<A: App + Send + 'static>() {
-    let port: u16 = std::env::var("LILYCO_PORT")
-        .ok()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(8080);
+    let port = web_port_or_exit();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
         .expect("tokio runtime");
     rt.block_on(async {
         let gui = lilyco_gui::GuiRenderer::new(port);
-        gui.serve_app::<A>(A::schema()).await;
+        if let Err(error) = gui.try_serve_app::<A>(A::schema()).await {
+            eprintln!("Lilyco Web UI error: {error}");
+            std::process::exit(1);
+        }
     });
 }
 
@@ -1524,5 +1585,17 @@ mod tests {
             default_command_invocation("lilyco-qq", &[], None, true, true).is_none(),
             "没有 default_command 时不应改写参数"
         );
+    }
+}
+
+#[cfg(all(test, feature = "web"))]
+mod web_port_tests {
+    #[test]
+    fn automatic_and_explicit_ports() {
+        assert_eq!(super::parse_web_port(None).unwrap(), 0);
+        assert_eq!(super::parse_web_port(Some("0")).unwrap(), 0);
+        assert_eq!(super::parse_web_port(Some("8080")).unwrap(), 8080);
+        assert!(super::parse_web_port(Some("65536")).is_err());
+        assert!(super::parse_web_port(Some("invalid")).is_err());
     }
 }

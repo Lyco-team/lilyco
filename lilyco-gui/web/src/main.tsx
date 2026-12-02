@@ -6,11 +6,11 @@ import { Button, buttonVariants } from "@/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/ui/card";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/ui/dropdown-menu";
-import { NativeSelect, NativeSelectOption } from "@/ui/native-select";
+import { Input } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
 import { TooltipProvider } from "@/ui/tooltip";
 import { ArgumentField } from "./fields";
-import { argumentValue, cliPreview, createDrafts } from "./arguments";
+import { argumentValue, cliPreview, createDrafts, type Draft } from "./arguments";
 import { Language, translate, useLanguage, useText } from "./i18n";
 import { Copy, RunOutput } from "./output";
 import { useRun } from "./run";
@@ -92,11 +92,21 @@ function Shortcuts({canCancel}: {canCancel: boolean}) {
 function Workspace({catalog}: {catalog: UiCatalog}) {
   const [selected, setSelected] = useState(catalog.selected);
   const [blocked, setBlocked] = useState(false);
+  const [query, setQuery] = useState("");
+  const [savedDrafts, setSavedDrafts] = useState<Record<string, Record<string, Draft>>>({});
+  const [sharedArgs, setSharedArgs] = useState<Record<string, Draft>>({});
   const t = useText();
   const command = catalog.commands.find(item => item.name === selected);
   if (!command) return null;
   const about = t(`app.${command.name}.about`);
   const names = new Set(catalog.commands.map(item => item.name));
+  const needle = query.trim().toLowerCase();
+  const visibleCommands = needle
+    ? catalog.commands.filter(item =>
+        item.name.toLowerCase().includes(needle) ||
+        t(`app.${item.name}.about`).toLowerCase().includes(needle))
+    : catalog.commands;
+
   function select(next: string) {
     if (blocked || !names.has(next) || next === selected) return;
     const url = new URL(location.pathname, location.origin);
@@ -105,27 +115,86 @@ function Workspace({catalog}: {catalog: UiCatalog}) {
     setSelected(next);
   }
 
+  function initialDrafts(cmd: UiCommand): Record<string, Draft> {
+    const base = savedDrafts[cmd.name] ?? createDrafts(cmd.args, location.search);
+    const merged: Record<string, Draft> = {...base};
+    for (const arg of cmd.args) {
+      const current = merged[arg.name];
+      const shared = sharedArgs[arg.name];
+      if (shared !== undefined && typeof current === "string" && current === "" && typeof shared === "string" && shared !== "") {
+        merged[arg.name] = shared;
+      }
+    }
+    return merged;
+  }
+
+  function persistDrafts(cmdName: string, next: Record<string, Draft>) {
+    setSavedDrafts(prev => ({...prev, [cmdName]: next}));
+    setSharedArgs(prev => {
+      const updated = {...prev};
+      for (const [k, v] of Object.entries(next)) {
+        if (typeof v === "string" && v.trim() !== "") updated[k] = v;
+      }
+      return updated;
+    });
+  }
+
   return <>
-    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-      <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl">{command.name}</h1>
-        {about && <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">{about}</p>}
-      </div>
-      {catalog.commands.length > 1 && <NativeSelect aria-label={t("switch_command")} value={selected}
-        className="w-full sm:max-w-60" disabled={blocked} onChange={event => select(event.target.value)}>
-        {catalog.commands.map(item => <NativeSelectOption key={item.name} value={item.name}>{item.name}</NativeSelectOption>)}
-      </NativeSelect>}
+    {catalog.commands.length > 1 && <Card size="sm" className="min-w-0">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-2">
+        <CardTitle><h2 className="text-sm font-medium">{t("navigation")}</h2></CardTitle>
+        {catalog.commands.length > 4 && <Input
+          type="search"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          placeholder={t("search_commands")}
+          aria-label={t("search_commands")}
+          className="min-h-11 w-full text-base sm:max-w-60 sm:text-sm"
+        />}
+      </CardHeader>
+      <CardContent>
+        <nav aria-label={t("switch_command")} className="flex flex-wrap gap-2">
+          {visibleCommands.length === 0
+            ? <span className="text-sm text-muted-foreground">{t("no_commands")}</span>
+            : visibleCommands.map(item => <Button
+                key={item.name}
+                type="button"
+                variant={item.name === selected ? "default" : "outline"}
+                className="min-h-11"
+                disabled={blocked}
+                title={t(`app.${item.name}.about`)}
+                onClick={() => select(item.name)}
+              >{item.name}</Button>)}
+        </nav>
+      </CardContent>
+    </Card>}
+    <div className="min-w-0">
+      <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl">{command.name}</h1>
+      {about && <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">{about}</p>}
     </div>
-    <CommandForm key={command.name} command={command} cli={catalog.cli} controls={{
-      canCancel: catalog.can_cancel, setBlocked, canSelect: (name: string) => names.has(name) && name !== selected && !blocked, select,
-    }} />
+    <CommandForm
+      key={command.name}
+      command={command}
+      initialDrafts={initialDrafts(command)}
+      onDraftsChange={next => persistDrafts(command.name, next)}
+      cli={catalog.cli}
+      controls={{
+        canCancel: catalog.can_cancel, setBlocked, canSelect: (name: string) => names.has(name) && name !== selected && !blocked, select,
+      }}
+    />
   </>;
 }
 
 type Control = { canCancel: boolean; setBlocked: (blocked: boolean) => void; canSelect: (name: string) => boolean; select: (name: string) => void };
 
-function CommandForm({command, controls, cli}: {command: UiCommand; controls: Control; cli?: UiCli | null}) {
-  const [drafts, setDrafts] = useState(() => createDrafts(command.args, location.search));
+function CommandForm({command, initialDrafts, onDraftsChange, controls, cli}: {
+  command: UiCommand;
+  initialDrafts: Record<string, Draft>;
+  onDraftsChange: (next: Record<string, Draft>) => void;
+  controls: Control;
+  cli?: UiCli | null;
+}) {
+  const [drafts, setDrafts] = useState<Record<string, Draft>>(() => initialDrafts);
   const [files, setFiles] = useState(0);
   const {state, run, cancel, cancellable, cancelSent} = useRun();
   const form = useRef<HTMLFormElement>(null);
@@ -138,6 +207,7 @@ function CommandForm({command, controls, cli}: {command: UiCommand; controls: Co
 
   useEffect(() => { document.title = t("document_title", {command: command.name}); }, [command.name, t]);
   useEffect(() => { controls.setBlocked(blocked); }, [blocked, controls.setBlocked]);
+  useEffect(() => { onDraftsChange(drafts); }, [drafts]);
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.ctrlKey === event.metaKey || event.key !== "Enter") return;

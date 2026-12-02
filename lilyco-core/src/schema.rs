@@ -16,15 +16,15 @@ pub struct ArgSchema {
 
 /// 参数类型的枚举，决定三端如何渲染输入控件
 ///
-/// CLI: Flag → --flag, Text → --name <value>, Number → --count <num>,
-/// Enum → --mode <choice>, Path → --file <path>, List → --tag a --tag b
+/// CLI: `Flag` → `--flag`, `Text` → `--name <value>`, `Number` → `--count <num>`,
+/// `Enum` → `--mode <choice>`, `Path` → `--file <path>`, `List` → `--tag a --tag b`
 #[cfg_attr(feature = "ui-schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ArgKind {
-    /// bool → --flag
+    /// `bool` → `--flag`
     Flag,
-    /// String → --name <value>
+    /// `String` → `--name <value>`
     Text,
     /// 数字，带可选范围
     Number { min: Option<f64>, max: Option<f64> },
@@ -118,7 +118,7 @@ impl CommandSchema {
     /// strict:true 的硬性要求（OpenAI 现状）：全部属性进 `required`、
     /// 每个对象 `additionalProperties:false`、~19 个约束关键词（minimum/
     /// maximum/default 等）被剥离。非 required 字段以 `anyOf [T, null]`
-    /// 表达可空。参数格式同 [`to_json_schema`] 的净化版。
+    /// 表达可空。参数格式同 [`Self::to_json_schema`] 的净化版。
     pub fn to_openai_tool_strict(&self) -> serde_json::Value {
         serde_json::json!({
             "type": "function",
@@ -147,7 +147,7 @@ impl CommandSchema {
         })
     }
 
-    /// [`to_json_schema`] 的 OpenAI strict mode 净化版
+    /// [`Self::to_json_schema`] 的 OpenAI strict mode 净化版
     ///
     /// 规则：剥离不支持关键词；每个对象 `additionalProperties:false`；
     /// 全部属性进 `required`；非 required 字段包 `anyOf [T, null]`。
