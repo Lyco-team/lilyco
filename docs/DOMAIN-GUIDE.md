@@ -10,6 +10,8 @@
 > **最快路径**：在 lilyco 仓库内跑 `cargo run -p lilyco-dev -- new <name>`，
 > 直接从内嵌模板（`scripts/domain-template/`）生成 §2 那套多命令骨架
 > （crate `lilyco-<name>`、二进制 `l<name>`、含四端契约测试）—— 本文解释生成的每一行。
+>
+> 生成的应用启用 Web 后，`--gui` 使用框架的 shadcn/ui 渲染器。默认主题和语言跟随宿主偏好，用户可以显式覆盖。应用通过 Rust 契约提供命令、参数和执行结果。
 
 ## 0. 心法：什么是「给 AI 用的软件」
 

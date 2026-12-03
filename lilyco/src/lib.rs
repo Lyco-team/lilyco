@@ -80,6 +80,9 @@ use std::sync::Arc;
 #[doc(hidden)]
 pub use lilyco_core as __core;
 
+#[cfg(feature = "serve")]
+pub use lilyco_serve as serve;
+
 pub mod arg;
 mod command;
 pub use arg::{Arg, ArgValue, NumericArg};
@@ -218,6 +221,16 @@ pub fn run_with<A: App + Send + 'static>(backend: Backend) {
 /// 以无头 OpenAPI 3.1 + REST API 形态暴露整个注册表（后端零 UI，前端自由组合）
 #[cfg(feature = "serve")]
 pub fn serve_openapi(app_name: &str, registry: Registry) {
+    serve_openapi_with(app_name, registry, |renderer| renderer);
+}
+
+/// Start the registered HTTP service with application-specific renderer options.
+#[cfg(feature = "serve")]
+pub fn serve_openapi_with(
+    app_name: &str,
+    registry: Registry,
+    configure: impl FnOnce(serve::ServeRenderer) -> serve::ServeRenderer,
+) {
     let port = std::env::var("LILYCO_PORT")
         .ok()
         .and_then(|s| s.parse::<u16>().ok())
@@ -229,9 +242,13 @@ pub fn serve_openapi(app_name: &str, registry: Registry) {
             eprintln!("tokio runtime error: {e}");
             std::process::exit(1);
         });
-    let renderer =
-        lilyco_serve::ServeRenderer::new(lilyco_serve::ServeConfig::localhost(app_name, port));
-    rt.block_on(renderer.serve(registry));
+    let renderer = configure(serve::ServeRenderer::new(serve::ServeConfig::localhost(
+        app_name, port,
+    )));
+    if let Err(error) = rt.block_on(renderer.try_serve(registry)) {
+        eprintln!("lilyco-serve error: {error}");
+        std::process::exit(1);
+    }
 }
 
 /// 以 MCP 服务器形态暴露整个注册表（多命令场景）

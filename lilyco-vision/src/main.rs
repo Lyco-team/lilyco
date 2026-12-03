@@ -4,6 +4,7 @@
 //! ```bash
 //! lvision --mcp                                  # MCP stdio 服务器（Agent 直接调用 8 个视觉工具）
 //! lvision --list                                 # 输出注册表 JSON（schema 清单）
+//! lvision --serve                                # 文件上传、裁剪作业和 PNG 下载
 //! ```
 //!
 //! 工具清单（含区域/输出约定）：
@@ -71,9 +72,53 @@ fn main() {
         println!("{}", build_registry().to_json());
         return;
     }
+    #[cfg(feature = "serve")]
+    if args.iter().any(|a| a == "--serve") {
+        lilyco::serve_openapi_with("lvision", crop_registry(), crop_renderer);
+        return;
+    }
+    #[cfg(feature = "serve")]
+    eprintln!("usage: lvision --mcp | --list | --serve");
+    #[cfg(not(feature = "serve"))]
     eprintln!("usage: lvision --mcp | --list");
     std::process::exit(2);
 }
 
+#[cfg(feature = "serve")]
+fn crop_registry() -> Registry {
+    let mut registry = Registry::new();
+    let mut command = RegisteredCommand::from_app::<Crop>();
+    command.name = "crop".into();
+    command.schema.name = command.name.clone();
+    for argument in &mut command.schema.args {
+        if argument.name == "out" {
+            argument.required = true;
+        }
+    }
+    registry.register(command).expect("register crop");
+    registry
+}
+
+#[cfg(feature = "serve")]
+fn crop_renderer(renderer: lilyco::serve::ServeRenderer) -> lilyco::serve::ServeRenderer {
+    renderer.with_direct_commands(false).with_output_schema(
+        "crop",
+        serde_json::json!({
+            "type": "object",
+            "required": ["width", "height", "out", "ok", "duration_ms"],
+            "properties": {
+                "width": {"type": "integer", "minimum": 1},
+                "height": {"type": "integer", "minimum": 1},
+                "out": {"type": "string"},
+                "ok": {"const": true},
+                "duration_ms": {"type": "integer", "minimum": 0}
+            }
+        }),
+    )
+}
+
 #[cfg(test)]
 mod tests;
+
+#[cfg(all(test, feature = "serve"))]
+mod serve_tests;

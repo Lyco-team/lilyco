@@ -5,12 +5,13 @@ export type CardTier = "black" | "gold" | "silver" | "white";
 
 export function inferCardTier(product: string): CardTier {
   const p = product.toLowerCase();
-  if (p.startsWith("proxy_pro")) return "black";
+  if (p.startsWith("proxy_pro") || p.startsWith("zuoyebang_")) return "black";
   if (
     p === "proxy_1m_220g" ||
     p === "proxy_3m" ||
     p === "proxy_1y" ||
-    p === "proxy_3y"
+    p === "proxy_3y" ||
+    p.startsWith("campus_qbank")
   ) {
     return "gold";
   }
@@ -18,7 +19,8 @@ export function inferCardTier(product: string): CardTier {
     p === "proxy_1m" ||
     p === "proxy_15_3m" ||
     p === "proxy_15_1y" ||
-    p.startsWith("music_")
+    p.startsWith("music_") ||
+    p.startsWith("paodou_")
   ) {
     return "silver";
   }
@@ -43,6 +45,10 @@ export function productDisplayTitle(product: string): string {
     proxy_1m_1g: "Pearl · 体验月卡",
     proxy_1y_15g: "Pearl · 公益年卡",
     music_annual: "Silver · 无损音乐年卡",
+    paodou_1m: "Silver · 校园跑 30 天畅跑卡",
+    paodou_6m: "Silver · 校园跑 6 个月畅跑卡",
+    campus_qbank_1m: "Gold · 智能题库搜题卡",
+    zuoyebang_plugin_1m: "Black · 作业帮学习插件卡",
   };
   return map[product] || product;
 }
@@ -124,6 +130,7 @@ const TIER_STYLES: Record<
 interface MembershipCardProps {
   tier: CardTier;
   title: string;
+  subtitle?: string;
   holder: string;
   cardNo: string;
   expiresText: string;
@@ -132,11 +139,13 @@ interface MembershipCardProps {
   compact?: boolean;
   onClick?: () => void;
   actionLabel?: string;
+  priceText?: string;
 }
 
 export function MembershipCard({
   tier,
   title,
+  subtitle,
   holder,
   cardNo,
   expiresText,
@@ -145,6 +154,7 @@ export function MembershipCard({
   compact = false,
   onClick,
   actionLabel,
+  priceText,
 }: MembershipCardProps) {
   const st = TIER_STYLES[tier];
   const isExpired = status !== "active";
@@ -235,16 +245,19 @@ export function MembershipCard({
             <div className="absolute inset-y-0 left-1/3 w-px bg-black/15" />
             <div className="absolute inset-y-0 right-1/3 w-px bg-black/15" />
           </div>
-          <div className="min-w-0">
-            <div className="text-sm font-semibold tracking-tight truncate">
-              {title}
+            <div className="min-w-0">
+              <div className="text-sm font-semibold tracking-tight truncate">
+                {title}
+              </div>
+              {subtitle && (
+                <div className={`truncate text-[10px] ${st.subInk}`}>{subtitle}</div>
+              )}
+              <div
+                className={`font-mono text-[11px] tracking-[0.16em] truncate ${st.subInk}`}
+              >
+                {cardNo}
+              </div>
             </div>
-            <div
-              className={`font-mono text-[11px] tracking-[0.16em] truncate ${st.subInk}`}
-            >
-              {cardNo}
-            </div>
-          </div>
         </div>
 
         {/* Bottom Row: Minimalist Holder + Valid Thru / Action */}
@@ -275,9 +288,9 @@ export function MembershipCard({
                 >
                   {isExpired ? "EXPIRED" : "VALID THRU"}
                 </div>
-                <div className="mt-0.5 font-mono text-xs font-medium tracking-wider">
-                  {expiresText}
-                </div>
+                 <div className="mt-0.5 font-mono text-xs font-medium tracking-wider">
+                   {priceText || expiresText}
+                 </div>
               </>
             )}
           </div>

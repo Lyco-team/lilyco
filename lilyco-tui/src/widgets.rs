@@ -1,6 +1,8 @@
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::Line;
+use ratatui::widgets::{Paragraph, Widget};
 
 use lilyco_core::schema::{ArgKind, ArgSchema};
 
@@ -145,69 +147,76 @@ impl FormField {
 
     /// 渲染该字段的标签 + widget 到 buffer
     pub fn render(&self, area: Rect, buf: &mut Buffer, focused: bool) {
-        let focus_style = if focused {
-            Style::default().fg(Color::Yellow)
+        if area.is_empty() {
+            return;
+        }
+        let focus_style = Style::default()
+            .fg(Color::Cyan)
+            .add_modifier(Modifier::BOLD);
+        let value_style = if focused {
+            focus_style
         } else {
             Style::default()
         };
-
-        // 标签： [*] name（* 表示 required）
-        let required = if self.required { "(*)" } else { "" };
-        let label = format!(" {:>16} {} ", self.name, required);
-
-        buf.set_string(
+        let marker = if focused { "›" } else { " " };
+        let required = if self.required { "*" } else { "" };
+        let label = format!("{marker} {required}{}", self.name);
+        let label_width = (area.width / 2).min(22);
+        buf.set_stringn(
             area.x,
             area.y,
             &label,
-            Style::default().add_modifier(Modifier::BOLD),
+            usize::from(label_width),
+            value_style,
         );
-
-        let widget_x = area.x + label.len() as u16;
-
+        let value_offset = label_width.saturating_add(2).min(area.width);
+        let value_area = Rect::new(area.x + value_offset, area.y, area.width - value_offset, 1);
+        if value_area.is_empty() {
+            return;
+        }
         match &self.value {
             FieldValue::Flag(val) => {
                 let marker = if *val { "[x]" } else { "[ ]" };
-                buf.set_string(widget_x, area.y, marker, focus_style);
+                Paragraph::new(marker)
+                    .style(value_style)
+                    .render(value_area, buf);
             }
             FieldValue::Text(val) | FieldValue::Path(val) => {
-                let display = if val.is_empty() {
-                    format!("<{}>", &self.about)
+                let (display, style) = if val.is_empty() {
+                    (
+                        self.about.as_str(),
+                        Style::default().add_modifier(Modifier::DIM),
+                    )
                 } else {
-                    val.clone()
+                    (val.as_str(), value_style)
                 };
-                let style = if focused {
-                    Style::default().fg(Color::Cyan).bg(Color::DarkGray)
+                let line = Line::raw(display);
+                let overflow = if focused && !val.is_empty() {
+                    line.width().saturating_sub(usize::from(value_area.width))
                 } else {
-                    Style::default().fg(Color::White)
+                    0
                 };
-                buf.set_string(widget_x, area.y, &display, style);
+                Paragraph::new(line)
+                    .style(style)
+                    .scroll((0, u16::try_from(overflow).unwrap_or(u16::MAX)))
+                    .render(value_area, buf);
             }
             FieldValue::Number(val) => {
-                let display = format!("{val}");
-                buf.set_string(widget_x, area.y, &display, focus_style);
+                Paragraph::new(val.to_string())
+                    .style(value_style)
+                    .render(value_area, buf);
             }
             FieldValue::Enum { values, selected } => {
-                let all_str = values
-                    .iter()
-                    .enumerate()
-                    .map(|(i, v)| {
-                        if i == *selected {
-                            format!("[{}]", v.to_uppercase())
-                        } else {
-                            format!(" {} ", v)
-                        }
-                    })
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                buf.set_string(widget_x, area.y, &all_str, focus_style);
+                if let Some(value) = values.get(*selected) {
+                    Paragraph::new(format!("‹ {value} ›"))
+                        .style(value_style)
+                        .render(value_area, buf);
+                }
             }
             FieldValue::List { values, cursor: _ } => {
-                let display = if values.is_empty() {
-                    "<empty>".to_string()
-                } else {
-                    values.join(", ")
-                };
-                buf.set_string(widget_x, area.y, &display, focus_style);
+                Paragraph::new(values.join(", "))
+                    .style(value_style)
+                    .render(value_area, buf);
             }
         }
     }

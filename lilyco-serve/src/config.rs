@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 pub const DEFAULT_MAX_BODY_BYTES: usize = 2 * 1024 * 1024; // 2 MiB
 
 /// 生产安全与限流配置（Rule of 4: 4 fields）
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SecurityConfig {
     /// 可选全局 Bearer Token（也支持 `LILYCO_SERVE_TOKEN` 环境变量覆盖）
@@ -21,6 +21,17 @@ pub struct SecurityConfig {
     /// 单请求 JSON 体最大字节数（默认 2 MiB）
     #[serde(default = "default_max_body_bytes")]
     pub max_body_bytes: usize,
+}
+
+impl Default for SecurityConfig {
+    fn default() -> Self {
+        Self {
+            auth_token: None,
+            cors_origins: Vec::new(),
+            rate_limit_per_sec: None,
+            max_body_bytes: DEFAULT_MAX_BODY_BYTES,
+        }
+    }
 }
 
 fn default_max_body_bytes() -> usize {
@@ -82,10 +93,7 @@ impl ServeConfig {
                 bind_addr: SocketAddr::from(([127, 0, 0, 1], port)),
                 static_dir: None,
             },
-            security: SecurityConfig {
-                max_body_bytes: DEFAULT_MAX_BODY_BYTES,
-                ..Default::default()
-            },
+            security: SecurityConfig::default(),
         };
         cfg.apply_env_overrides();
         cfg

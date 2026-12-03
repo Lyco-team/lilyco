@@ -3,6 +3,7 @@
 
 use image::{ImageBuffer, Rgba, RgbaImage};
 use lilyco::prelude::*;
+use lilyco_vision_core::{CropError, Region};
 use std::path::{Path, PathBuf};
 
 /// color 模式判定“背景”的颜色容差（通道差上限，确定性近似）
@@ -29,26 +30,17 @@ pub(crate) fn default_output(input: &Path, suffix: &str) -> PathBuf {
 /// - 各分量收敛到 [0, w]/[0, h]（左闭右开，x2==w 表示整行）并归一化颠倒角点；
 /// - 空盒子（x1>=x2 或 y1>=y2）直接报错。
 pub(crate) fn parse_region(s: &str, w: u32, h: u32) -> Result<[u32; 4], AppError> {
-    let malformed = || AppError::InvalidArg("region must be a pixel box \"X1,Y1,X2,Y2\"".into());
-    let parts: Vec<&str> = s.split(',').map(str::trim).collect();
-    if parts.len() != 4 {
-        return Err(malformed());
-    }
-    let mut c = [0i64; 4];
-    for (i, p) in parts.iter().enumerate() {
-        c[i] = p.parse::<i64>().map_err(|_| malformed())?;
-    }
-    let clamp = |v: i64, hi: u32| v.clamp(0, hi as i64) as u32;
-    let x1 = clamp(c[0], w);
-    let x2 = clamp(c[2], w);
-    let y1 = clamp(c[1], h);
-    let y2 = clamp(c[3], h);
-    let (x1, x2) = (x1.min(x2), x1.max(x2));
-    let (y1, y2) = (y1.min(y2), y1.max(y2));
-    if x1 >= x2 || y1 >= y2 {
-        return Err(AppError::InvalidArg("empty region".into()));
-    }
-    Ok([x1, y1, x2, y2])
+    crop_region(s, (w, h)).map(Region::edges)
+}
+
+pub(crate) fn crop_region(spec: &str, size: (u32, u32)) -> Result<Region, AppError> {
+    Region::parse(spec, size).map_err(|error| {
+        let message = match error {
+            CropError::EmptyRegion => "empty region",
+            _ => "region must be a pixel box \"X1,Y1,X2,Y2\"",
+        };
+        AppError::InvalidArg(message.into())
+    })
 }
 
 /// 白底合成：RGBA 按 alpha 叠加到白色（对齐上游：透明像素当空白而不是黑色）

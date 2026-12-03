@@ -89,6 +89,9 @@ stream_lost = "连接在收到结果前断开，请查看本地进程状态后�
 cancel_sent = "已发送取消请求，等待命令结束"
 cancel_failed = "取消失败：{reason}"
 boot_failed = "部分组件启动失败：{reason}"
+view_visual = "可视化"
+view_json = "JSON"
+items_count = "共 {count} 条"
 
 [en]
 document_title = "{command} · Lilyco Console"
@@ -181,3 +184,7 @@ stream_lost = "The connection closed before a result arrived. Check the local pr
 cancel_sent = "Cancellation requested. Waiting for the command to stop."
 cancel_failed = "Cancellation failed: {reason}"
 boot_failed = "Some components failed to start: {reason}"
+
+view_visual = "Visual"
+view_json = "JSON"
+items_count = "{count} items"

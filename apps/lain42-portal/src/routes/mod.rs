@@ -7,9 +7,9 @@ mod seo;
 use std::sync::Arc;
 
 use askama::Template;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::StatusCode;
-use axum::response::Html;
+use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{any, get, post};
 use axum::{Json, Router};
 use lilyco::__core::theme::{ThemePreset, ThemeSpec};
@@ -30,8 +30,8 @@ use self::downloads::{
     api_resolve_download, download_detail_page, downloads_page, go_download, go_mirror_download,
 };
 use self::proxy::{
-    proxy_mc_assets_root, proxy_mc_assets_sub, proxy_pool_root, proxy_pool_sub, proxy_relay_root,
-    proxy_relay_sub,
+    proxy_lchatgpt_generations, proxy_mc_assets_root, proxy_mc_assets_sub, proxy_pool_root,
+    proxy_pool_sub, proxy_relay_root, proxy_relay_sub,
 };
 use self::seo::{
     agent_json, indexnow_key_txt, llms_txt, mcp_endpoint, openapi_json, robots_txt, sitemap_xml,
@@ -177,6 +177,21 @@ struct VerifyLicenseReq {
 }
 
 
+/// lchatgpt 生图后端（服务器上本机 8790）：Bearer token 必须等于 serve key，
+/// 与后端共用同一把钥匙，避免公网任何人消耗 ChatGPT 额度。
+async fn api_image_generations(headers: axum::http::HeaderMap, req: Request) -> Response {
+    let expected = std::env::var("LCHATGPT_SERVE_API_KEY").unwrap_or_default();
+    let supplied = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.strip_prefix("Bearer "))
+        .unwrap_or("");
+    if expected.is_empty() || supplied != expected {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    proxy_lchatgpt_generations(req).await
+}
+
 pub fn build_router(state: Arc<AppState>) -> Router {
     let api_and_ai = Router::new()
         .merge(studio_router())
@@ -217,6 +232,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/pool", any(proxy_pool_root))
         .route("/api/pool/", any(proxy_pool_root))
         .route("/api/pool/{*rest}", any(proxy_pool_sub))
+        .route("/api/image/generations", post(api_image_generations))
         .route("/lain42-indexnow-key.txt", get(indexnow_key_txt))
         .route("/llms.txt", get(llms_txt))
         .route("/.well-known/agent.json", get(agent_json))

@@ -19,6 +19,7 @@ members = [
     "lilyco-files",
     "lilyco-binfmt",
     "lilyco-vision",
+    "lilyco-vision-core",
     "lilyco-spine",
     "lilyco-ultra-ui",
     "lilyco-ultra-ui-example",
@@ -34,6 +35,7 @@ members = [
     "lilyco-pay",
     "lilyco-serve",
     "lilyco-web2cli",
+    "lilyco-game",
 ]
 resolver = "2"
 # NSH 原生后端独立解析：nsh-base 要 unicode-width ^0.2.2，

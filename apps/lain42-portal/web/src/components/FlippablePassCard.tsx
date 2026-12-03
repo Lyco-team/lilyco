@@ -98,10 +98,11 @@ export function FlippablePassCard({
   const [copied, setCopied] = useState(false);
 
   const st = BACK_STYLES[tier];
-  const subMatch = rawSubUrl.match(/\/panel\/api\/sub\/([A-Za-z0-9_-]+)/);
+  const subMatch = rawSubUrl.match(/\/(?:panel|studio)\/api\/sub\/([A-Za-z0-9_-]+)/);
   const subToken = subMatch ? subMatch[1] : "";
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://dev.lain42.top";
   const resolvedUrl = subToken
-    ? `https://lain42.top/studio/api/sub/${encodeURIComponent(subToken)}/${format}`
+    ? `${origin}/studio/api/sub/${encodeURIComponent(subToken)}/${format}`
     : rawSubUrl;
   const displayValue = resolvedUrl || licenseKey;
   const isClash = format.startsWith("clash");

@@ -9,9 +9,8 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
-  Zap,
 } from "lucide-react";
-import { apiFetch, type Announcement, type ProxyQualityNode } from "../lib/api";
+import { apiFetch, type Announcement, type ProxyQualityReport } from "../lib/api";
 import { Badge, Button, Card } from "../components/ui/primitives";
 
 interface HomePageProps {
@@ -20,15 +19,15 @@ interface HomePageProps {
 
 export function HomePage({ onNavigate }: HomePageProps) {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-  const [nodes, setNodes] = useState<ProxyQualityNode[]>([]);
+  const [quality, setQuality] = useState<ProxyQualityReport>();
   const [dlTotal, setDlTotal] = useState<number>(538);
 
   useEffect(() => {
     apiFetch<Announcement[]>("/api/announcements")
       .then((res) => setAnnouncements(Array.isArray(res) ? res : []))
       .catch(() => {});
-    apiFetch<{ nodes: ProxyQualityNode[] }>("/api/proxy/quality")
-      .then((res) => setNodes(res.nodes || []))
+    apiFetch<ProxyQualityReport>("/api/proxy/quality")
+      .then(setQuality)
       .catch(() => {});
     apiFetch<{ total?: number; items?: unknown[] }>("/api/downloads")
       .then((res) => {
@@ -38,9 +37,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
       .catch(() => {});
   }, []);
 
-  const topSpeedMb = nodes.length
-    ? (Math.max(...nodes.map((n) => n.peak_kbps)) / 1024).toFixed(1)
-    : "12.4";
+  const reachable = quality?.nodes.filter((node) => node.state === "reachable").length;
 
   return (
     <div className="space-y-6">
@@ -58,9 +55,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
               把想法做成能直接使用的产品
             </h1>
             <p className="text-sm leading-relaxed text-muted-foreground md:text-base">
-              一个账户统一管理 OpenAI / Anthropic 双兼容 AI API、六大地区高速自建专线（峰值{" "}
-              <span className="font-semibold text-foreground">{topSpeedMb} MB/s</span>，每 120s
-              自动切最优线路）以及{" "}
+              在门户查看 AI API、主站专线状态以及{" "}
               <span className="font-semibold text-foreground">{dlTotal}+</span>{" "}
               款自研与高星开源软件免费高速下载。
             </p>
@@ -84,11 +79,11 @@ export function HomePage({ onNavigate }: HomePageProps) {
           </div>
           <div className="grid grid-cols-2 gap-3 sm:min-w-[260px]">
             <div className="rounded-lg border bg-background/80 p-3.5">
-              <div className="text-xs text-muted-foreground">专线峰值实测</div>
+              <div className="text-xs text-muted-foreground">主站可达节点</div>
               <div className="mt-1 text-xl font-bold text-emerald-600 dark:text-emerald-400">
-                {topSpeedMb} MB/s
+                {reachable == null ? "待获取" : reachable}
               </div>
-              <div className="mt-0.5 text-[11px] text-muted-foreground">AnyTLS / Hy2 跳跃</div>
+              <div className="mt-0.5 text-[11px] text-muted-foreground">{quality?.stale ? "上次检测" : "网关连通性"}</div>
             </div>
             <div className="rounded-lg border bg-background/80 p-3.5">
               <div className="text-xs text-muted-foreground">月卡两档区分</div>
@@ -184,43 +179,21 @@ export function HomePage({ onNavigate }: HomePageProps) {
         </Card>
       </div>
 
-      {/* Live Node Throughput Preview */}
-      {nodes.length > 0 && (
+      {quality && (
         <Card className="p-5">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Activity className="h-4 w-4 text-emerald-500" />
-              <h2 className="text-sm font-semibold">自有专线实时吞吐排行（4MB 真实下载实测）</h2>
+              <Activity className="h-4 w-4" aria-hidden="true" />
+              <h2 className="text-sm font-semibold">主站代理连通性</h2>
             </div>
-            <Button variant="ghost" size="sm" onClick={() => onNavigate("vpn")}>
-              全部节点与教程 <Zap className="h-3.5 w-3.5" />
-            </Button>
+            <Button variant="outline" onClick={() => onNavigate("vpn")}>查看节点状态</Button>
           </div>
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {nodes.slice(0, 6).map((n) => {
-              const pct = Math.min(100, Math.round((n.kbps / 10000) * 100));
-              return (
-                <div key={n.name} className="rounded-lg border bg-background p-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium truncate">{n.name}</span>
-                    <Badge variant="emerald">{(n.kbps / 1024).toFixed(1)} MB/s</Badge>
-                  </div>
-                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-                    <div
-                      className="h-full rounded-full bg-emerald-500"
-                      style={{ width: `${Math.max(12, pct)}%` }}
-                    />
-                  </div>
-                  <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground">
-                    <span>协议: {n.protocol}</span>
-                    <span>峰值: {(n.peak_kbps / 1024).toFixed(1)} MB/s</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {quality.source} · {quality.stale ? "缓存结果" : "网关检测"} · {reachable} / {quality.nodes.length} 条可达
+          </p>
         </Card>
       )}
+
     </div>
   );
 }

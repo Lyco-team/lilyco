@@ -9,6 +9,7 @@
 
 mod config;
 mod error;
+mod jobs;
 mod openapi;
 mod routes;
 
@@ -20,12 +21,15 @@ use lilyco_core::registry::Registry;
 use serde_json::Value;
 
 pub use crate::config::{NetworkConfig, SecurityConfig, ServeConfig, DEFAULT_MAX_BODY_BYTES};
+pub use crate::jobs::JobOptions;
 pub use crate::routes::{build_router, RateLimiter, ServeState};
 
-/// 无头 OpenAPI 服务端渲染器（Rule of 4: 2 fields）
+/// 无头 OpenAPI 服务端渲染器。
 pub struct ServeRenderer {
     config: ServeConfig,
     output_schemas: HashMap<String, Value>,
+    jobs: JobOptions,
+    direct: routes::DirectCommands,
 }
 
 impl ServeRenderer {
@@ -33,6 +37,8 @@ impl ServeRenderer {
         Self {
             config,
             output_schemas: HashMap::new(),
+            jobs: JobOptions::default(),
+            direct: routes::DirectCommands::default(),
         }
     }
 
@@ -42,8 +48,32 @@ impl ServeRenderer {
         self
     }
 
+    /// Set managed job and upload limits.
+    pub fn with_job_options(mut self, options: JobOptions) -> Self {
+        self.jobs = options;
+        self
+    }
+
+    /// Reject undeclared arguments on the original JSON and SSE command routes.
+    /// Managed submissions always reject undeclared arguments.
+    pub fn with_strict_args(mut self, strict: bool) -> Self {
+        self.direct.strict = strict;
+        self
+    }
+
+    /// Enable direct JSON and SSE command calls. Disable for a file-based client
+    /// that should supply paths only through managed file bindings.
+    pub fn with_direct_commands(mut self, enabled: bool) -> Self {
+        self.direct.enabled = enabled;
+        self
+    }
+
     /// 构造可测试、可挂载的 Axum Router
     pub fn router(&self, registry: Registry) -> Router {
+        self.router_with_store(registry, jobs::new_store(self.jobs.clone()))
+    }
+
+    fn router_with_store(&self, registry: Registry, jobs: jobs::JobStore) -> Router {
         let limiter = self
             .config
             .security
@@ -55,7 +85,7 @@ impl ServeRenderer {
             output_schemas: self.output_schemas.clone(),
             limiter,
         });
-        build_router(state)
+        routes::build_router_with(state, jobs, self.direct)
     }
 
     /// 启动无头 OpenAPI HTTP 服务（带优雅停机）
@@ -74,10 +104,29 @@ impl ServeRenderer {
                 dir.display()
             );
         }
-        let app = self.router(registry);
-        axum::serve(listener, app)
-            .with_graceful_shutdown(shutdown_signal())
-            .await
+        let jobs = jobs::new_store(self.jobs.clone());
+        let app = self.router_with_store(registry, jobs.clone());
+        let weak = Arc::downgrade(&jobs);
+        let sweep = self.jobs.retention.clamp(
+            std::time::Duration::from_secs(1),
+            std::time::Duration::from_secs(60),
+        );
+        let sweeper = tokio::spawn(async move {
+            let mut interval = tokio::time::interval(sweep);
+            loop {
+                interval.tick().await;
+                let Some(store) = weak.upgrade() else { break };
+                store.prune();
+            }
+        });
+        let result = axum::serve(listener, app)
+            .with_graceful_shutdown(async move {
+                shutdown_signal().await;
+                jobs.close();
+            })
+            .await;
+        sweeper.abort();
+        result
     }
 
     pub async fn serve(&self, registry: Registry) {
@@ -88,6 +137,16 @@ impl ServeRenderer {
 }
 
 async fn shutdown_signal() {
+    #[cfg(unix)]
+    if let Ok(mut terminate) =
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+    {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {},
+            _ = terminate.recv() => {},
+        }
+        return;
+    }
     let _ = tokio::signal::ctrl_c().await;
 }
 

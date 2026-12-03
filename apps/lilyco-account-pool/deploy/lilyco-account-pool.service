@@ -1,0 +1,22 @@
+[Unit]
+Description=Lilyco Account Pool Service (dev.lain42.top)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/lib/lilyco-account-pool
+EnvironmentFile=/etc/lilyco-account-pool/env
+ExecStart=/usr/local/bin/lilyco-account-pool
+Restart=always
+RestartSec=3
+MemoryMax=256M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/lilyco-account-pool
+
+[Install]
+WantedBy=multi-user.target

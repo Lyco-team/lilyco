@@ -1,127 +1,230 @@
-// 桌面端只有这一条链：挑文件 → 选问题 → invoke 命令层 → 把 lbin 那本账原样铺开。
-// 页面自己不解释任何字段：说法由 lbin 与 CI 上那本对账负责，这里只负责看得见。
+const { core: { invoke }, dialog: { open }, webview: { getCurrentWebview } } = window.__TAURI__;
+const byId = (id) => document.getElementById(id);
 
-const { invoke } = window.__TAURI.core;
-const { open } = window.__TAURI.dialog;
+const pick = byId("pick");
+const run = byId("run");
+const language = byId("language");
+const commands = byId("commands");
+const table = byId("book");
+const rawbox = byId("rawbox");
+const output = byId("output");
+const state = { path: null, command: null, busy: "" };
+const languageKey = "lilyco-office-language";
+let messages;
+let locale;
+let status = "";
+let lastResult;
 
-const pickBtn = document.getElementById("pick");
-const picked = document.getElementById("picked");
-const runBtn = document.getElementById("run");
-const box = document.getElementById("commands");
-const hint = document.getElementById("hint");
-const state = document.getElementById("state");
-const empty = document.getElementById("empty");
-const table = document.getElementById("book");
-const body = table.querySelector("tbody");
-const rawbox = document.getElementById("rawbox");
-const raw = document.getElementById("raw");
+const t = (key) => messages?.[locale]?.[key] ?? key;
 
-const chosen = { path: null, command: null };
-
-function setState(kind, text) {
-  state.dataset.kind = kind;
-  state.textContent = text;
+function savedLanguageMode() {
+  try {
+    const saved = localStorage.getItem(languageKey);
+    if (saved === "en" || saved === "zh-CN") return saved;
+  } catch {
+    // A WebView may disable persistent storage.
+  }
+  return "system";
 }
 
-function syncRun() {
-  runBtn.disabled = !(chosen.path && chosen.command);
+function browserLocale() {
+  for (const tag of [...navigator.languages, navigator.language]) {
+    const primary = tag.toLowerCase().split("-")[0];
+    if (primary === "zh") return "zh-CN";
+    if (primary === "en") return "en";
+  }
+  return "en";
+}
+
+function applyLanguageMode() {
+  setLocale(language.value === "system" ? browserLocale() : language.value);
+}
+
+function syncControls() {
+  pick.disabled = !messages || Boolean(state.busy);
+  run.disabled = !state.path || !state.command || Boolean(state.busy);
+  run.setAttribute("aria-busy", String(state.busy === "run"));
+  for (const button of commands.querySelectorAll("button")) {
+    button.disabled = Boolean(state.busy);
+    button.setAttribute("aria-pressed", String(button.dataset.command === state.command));
+  }
+  byId("run-label").textContent = t(state.busy === "run" ? "run_busy" : "run");
+  byId("state").textContent = status ? t(status) : "";
+}
+
+function setLocale(next) {
+  locale = next;
+  document.documentElement.lang = next;
+  for (const node of document.querySelectorAll("[data-i18n]")) {
+    node.textContent = t(node.dataset.i18n);
+  }
+  for (const button of commands.querySelectorAll("button")) {
+    button.textContent = t(button.dataset.command);
+  }
+  language.setAttribute("aria-label", t("language"));
+  if (lastResult !== undefined) renderBook(lastResult);
+  syncControls();
+}
+
+function resetOutput() {
+  lastResult = undefined;
+  byId("empty").hidden = false;
+  byId("failure").textContent = "";
+  table.hidden = true;
+  rawbox.hidden = true;
+  rawbox.open = false;
+  status = "";
+}
+
+function setFile(path) {
+  if (path === state.path) return;
+  state.path = path;
+  const picked = byId("picked");
+  const filename = document.createElement("strong");
+  const location = document.createElement("small");
+  filename.textContent = path.split(/[\\/]/).pop();
+  location.textContent = path;
+  picked.replaceChildren(filename, location);
+  resetOutput();
+  syncControls();
 }
 
 function cell(value) {
-  if (value === null) return "null（文件没写这一格）";
-  if (typeof value === "string") return value === "" ? "（空串）" : value;
+  if (value === null) return t("null");
+  if (typeof value === "string") return value || t("empty");
   return JSON.stringify(value, null, 1);
 }
 
 function renderBook(json) {
-  body.textContent = "";
-  const entries =
-    json && typeof json === "object" && !Array.isArray(json)
-      ? Object.entries(json)
-      : [["结果", json]];
+  const entries = json && typeof json === "object" && !Array.isArray(json)
+    ? Object.entries(json)
+    : [[t("result"), json]];
+  const rows = document.createDocumentFragment();
   for (const [key, value] of entries) {
     const row = document.createElement("tr");
-    const k = document.createElement("th");
-    k.scope = "row";
-    k.textContent = key;
-    const v = document.createElement("td");
-    v.textContent = cell(value);
-    row.append(k, v);
-    body.append(row);
+    const label = document.createElement("th");
+    const data = document.createElement("td");
+    label.scope = "row";
+    label.textContent = key;
+    data.textContent = cell(value);
+    row.append(label, data);
+    rows.append(row);
   }
-  empty.hidden = true;
+  table.tBodies[0].replaceChildren(rows);
+  byId("empty").hidden = true;
   table.hidden = false;
   rawbox.hidden = false;
-  raw.textContent = JSON.stringify(json, null, 2);
+  byId("raw").textContent = JSON.stringify(json, null, 2);
 }
 
-async function loadCommands() {
-  const list = await invoke("office_commands");
-  for (const one of list) {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = "chip";
-    chip.dataset.name = one.name;
-    chip.dataset.hint = one.hint;
-    chip.setAttribute("aria-pressed", "false");
-    chip.textContent = one.name;
-    chip.addEventListener("click", () => {
-      chosen.command = one.name;
-      hint.textContent = one.hint;
-      for (const other of box.querySelectorAll(".chip")) {
-        other.setAttribute("aria-pressed", String(other === chip));
-      }
-      syncRun();
-    });
-    box.append(chip);
-  }
-}
-
-pickBtn.addEventListener("click", async () => {
-  const pickedPath = await open({
-    multiple: false,
-    title: "挑一份要看的文件",
-    filters: [
-      {
-        name: "办公文件",
-        extensions: [
-          "docx", "docm", "dotx", "odt", "rtf", "doc",
-          "xlsx", "xlsm", "ods", "xls", "csv",
-          "pptx", "odp", "ppt",
-          "pdf",
-        ],
-      },
-      { name: "全部文件", extensions: ["*"] },
-    ],
+function addCommand({ name }) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "chip";
+  button.dataset.command = name;
+  button.addEventListener("click", () => {
+    if (state.busy || state.command === name) return;
+    state.command = name;
+    resetOutput();
+    syncControls();
   });
-  if (typeof pickedPath !== "string") return;
-  chosen.path = pickedPath;
-  const name = pickedPath.split(/[\\/]/).pop();
-  picked.textContent = name + "　—　" + pickedPath;
-  syncRun();
-});
+  commands.append(button);
+}
 
-runBtn.addEventListener("click", async () => {
-  if (!chosen.path || !chosen.command) return;
-  runBtn.disabled = true;
-  setState("loading", "在读：" + chosen.command + " " + chosen.path);
+function showError(error) {
+  status = "output_error";
+  byId("failure").textContent = String(error);
+  syncControls();
+}
+
+pick.addEventListener("click", async () => {
+  if (state.busy) return;
+  state.busy = "pick";
+  syncControls();
   try {
-    const json = await invoke("office_run", {
-      command: chosen.command,
-      path: chosen.path,
+    const path = await open({
+      multiple: false,
+      title: t("pick_title"),
+      filters: [
+        { name: t("office_files"), extensions: [
+          "docx", "docm", "dotx", "odt", "rtf", "doc",
+          "xlsx", "xlsm", "ods", "xls", "csv", "pptx", "odp", "ppt", "pdf",
+        ] },
+        { name: t("all_files"), extensions: ["*"] },
+      ],
     });
-    renderBook(json);
-    setState("ok", "读完了");
+    if (typeof path === "string") setFile(path);
   } catch (error) {
-    empty.hidden = false;
-    table.hidden = true;
-    rawbox.hidden = true;
-    empty.textContent = String(error);
-    setState("error", "没读出来");
+    showError(error);
   } finally {
-    syncRun();
+    state.busy = "";
+    syncControls();
+    if (document.activeElement === document.body) pick.focus();
   }
 });
 
-setState("idle", "");
-loadCommands().catch((error) => setState("error", String(error)));
+run.addEventListener("click", async () => {
+  if (!state.path || !state.command || state.busy) return;
+  resetOutput();
+  state.busy = "run";
+  status = "run_busy";
+  byId("empty").hidden = true;
+  syncControls();
+  try {
+    lastResult = await invoke("office_run", { command: state.command, path: state.path });
+    renderBook(lastResult);
+    status = "run_done";
+  } catch (error) {
+    showError(error);
+  } finally {
+    state.busy = "";
+    syncControls();
+    if (document.activeElement === document.body) output.focus();
+  }
+});
+
+language.addEventListener("change", () => {
+  applyLanguageMode();
+  try {
+    localStorage.setItem(languageKey, language.value);
+  } catch {
+    // Locale remains active in this window.
+  }
+});
+window.addEventListener("languagechange", () => {
+  if (messages && language.value === "system") applyLanguageMode();
+});
+
+window.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.isComposing || event.repeat || event.shiftKey ||
+      event.altKey || event.ctrlKey === event.metaKey) return;
+  const action = event.key === "Enter" ? run : event.key.toLowerCase() === "o" ? pick : null;
+  if (!action) return;
+  event.preventDefault();
+  action.click();
+});
+
+function handleDrop({ payload }) {
+  const hovering = !state.busy && (payload.type === "enter" || payload.type === "over");
+  byId("dropzone").toggleAttribute("data-dragging", hovering);
+  byId("drop").textContent = t(hovering ? "drop_active" : "drop");
+  if (payload.type !== "drop" || state.busy) return;
+  if (payload.paths.length === 1) setFile(payload.paths[0]);
+  else showError(t("drop_single"));
+}
+
+async function initialize() {
+  const [translations, catalog] = await Promise.all([invoke("office_messages"), invoke("office_commands")]);
+  messages = translations;
+  catalog.forEach(addCommand);
+  language.value = savedLanguageMode();
+  applyLanguageMode();
+  language.hidden = false;
+  if (navigator.userAgent.includes("Macintosh")) {
+    byId("pick-key").textContent = "⌘O";
+    byId("run-key").textContent = "⌘↵";
+  }
+  await getCurrentWebview().onDragDropEvent(handleDrop);
+}
+
+initialize().catch(showError);

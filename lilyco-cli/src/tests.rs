@@ -70,6 +70,18 @@ fn render_produces_valid_command() {
     assert_eq!(cmd.get_name(), "transcode");
 }
 
+#[test]
+fn help_groups_automation_and_output_and_names_argument_values() {
+    let mut command = CliRenderer::new().render(&transcode_schema());
+    let help = command.render_long_help().to_string();
+    assert!(help.contains("--input <PATH>"));
+    assert!(help.contains("--quality <NUMBER>"));
+    let (_, groups) = help.split_once("自动化:").unwrap();
+    let (automation, output) = groups.split_once("输出与界面:").unwrap();
+    assert!(automation.contains("--schema"));
+    assert!(output.contains("--json-stream"));
+}
+
 // ─── parse 能力 ────────────────────────────────────
 
 #[test]

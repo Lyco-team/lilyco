@@ -1,0 +1,7 @@
+{
+  "modelVersion": "6.0.0",
+  "name": "lilyco-vision",
+  "version": "0.1.0",
+  "description": "Offline image cropping",
+  "dependencies": {}
+}

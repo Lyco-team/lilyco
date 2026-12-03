@@ -221,6 +221,18 @@
       "purchase_method": "points"
     },
     {
+      "code": "paodou_1m",
+      "name": "校园跑 · 30 天畅跑体验卡",
+      "price_usdt": 1.8,
+      "price_cny": 12,
+      "points_price": 120,
+      "purchase_method": "points",
+      "prefix": "PD1M",
+      "duration_days": 30,
+      "sale_open": true,
+      "desc": "跑都不跑 App 30 天畅跑授权卡：有效期内不限次数规划模拟路线与步频记录，自动发放授权码。"
+    },
+    {
       "code": "paodou_6m",
       "name": "校园跑 · 6 个月畅跑卡",
       "price_usdt": 4.5,
@@ -229,7 +241,32 @@
       "purchase_method": "points",
       "prefix": "PDBP",
       "duration_days": 180,
+      "sale_open": true,
       "desc": "跑都不跑 App 6 个月使用权：有效期内模拟路线不再按次扣积分，畅跑不限次数。到期后自动回落到按次扣费。"
+    },
+    {
+      "code": "campus_qbank_1m",
+      "name": "智能题库 · 30 天搜题解析卡",
+      "price_usdt": 1.8,
+      "price_cny": 12,
+      "points_price": 120,
+      "purchase_method": "points",
+      "prefix": "QBNK",
+      "duration_days": 30,
+      "sale_open": true,
+      "desc": "覆盖高校网课、考研、四六级与计算机专业题库检索，支持一键接入 Lilyco AI Studio 深度分步解析，购买即发授权码。"
+    },
+    {
+      "code": "zuoyebang_plugin_1m",
+      "name": "作业帮 / 学习插件 · 30 天对接卡",
+      "price_usdt": 2.2,
+      "price_cny": 15,
+      "points_price": 150,
+      "purchase_method": "points",
+      "prefix": "ZYBP",
+      "duration_days": 30,
+      "sale_open": true,
+      "desc": "浏览器扩展与油猴脚本专属对接授权卡：提供可视化对接面板、一键复制配置 JSON 与 /studio/api/verify 自动鉴权，支持直连 AI 解析。"
     },
     {
       "code": "proxy_3m",

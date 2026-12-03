@@ -188,12 +188,12 @@ fn router(cfg: Arc<Config>) -> Router {
 }
 
 async fn serve_image(Path(name): Path<String>) -> Response {
-    if name.is_empty()
-        || name.contains('/')
-        || name.contains('\\')
-        || name.contains("..")
-    {
-        return api_error(StatusCode::BAD_REQUEST, "非法图片文件名", "invalid_request_error");
+    if name.is_empty() || name.contains('/') || name.contains('\\') || name.contains("..") {
+        return api_error(
+            StatusCode::BAD_REQUEST,
+            "非法图片文件名",
+            "invalid_request_error",
+        );
     }
     let path = std::path::Path::new(SERVE_IMAGE_DIR).join(&name);
     match std::fs::read(&path) {
@@ -693,10 +693,7 @@ fn save_chat_images(base_origin: &str, images: &[Value], ctx: &Context) -> Vec<S
                 }
             }
             Err(e) => {
-                ctx.log(
-                    LogLevel::Warn,
-                    format!("自动下载生图 {file_id} 失败: {e}"),
-                );
+                ctx.log(LogLevel::Warn, format!("自动下载生图 {file_id} 失败: {e}"));
             }
         }
     }
@@ -824,20 +821,15 @@ fn run_job(cfg: &Config, job: &Job, sink: &mut dyn FnMut(&str)) -> Result<Reply,
                         effort: effort.as_deref(),
                         ..Default::default()
                     };
-                    chat::ask_with_options_streaming(
-                        fresh_opts, &capped, &cfg.cdp, &ctx, &mut on,
-                    )
+                    chat::ask_with_options_streaming(fresh_opts, &capped, &cfg.cdp, &ctx, &mut on)
                 }
             }?;
-            if let (Some(key), Some(cid)) = (
-                anchor,
-                res.get("conversation_id").and_then(Value::as_str),
-            ) {
+            if let (Some(key), Some(cid)) =
+                (anchor, res.get("conversation_id").and_then(Value::as_str))
+            {
                 if !cid.is_empty() {
-                    let branch_len = res
-                        .get("branch_len")
-                        .and_then(Value::as_u64)
-                        .unwrap_or(0) as usize;
+                    let branch_len =
+                        res.get("branch_len").and_then(Value::as_u64).unwrap_or(0) as usize;
                     if let Ok(mut map) = cfg.sessions.lock() {
                         if map.len() >= MAX_BOUND_SESSIONS && !map.contains_key(key) {
                             map.clear();
@@ -1288,7 +1280,10 @@ mod tests {
             web_model: None,
             effort: None,
         };
-        assert_eq!(pick_route("lchatgpt:chat", &c).ok(), Some(default_chat.clone()));
+        assert_eq!(
+            pick_route("lchatgpt:chat", &c).ok(),
+            Some(default_chat.clone())
+        );
         assert_eq!(pick_route("chat", &c).ok(), Some(default_chat.clone()));
         assert_eq!(pick_route("", &c).ok(), Some(default_chat));
         assert_eq!(
@@ -1426,10 +1421,7 @@ mod tests {
 
     #[test]
     fn cap_transcript_folds_middle_when_over_limit() {
-        let big = format!(
-            "HEAD_START_{}_TAIL_END",
-            "x".repeat(MAX_CHAT_CHARS + 5000)
-        );
+        let big = format!("HEAD_START_{}_TAIL_END", "x".repeat(MAX_CHAT_CHARS + 5000));
         let capped = cap_transcript(&big);
         assert!(capped.starts_with("HEAD_START_"));
         assert!(capped.ends_with("_TAIL_END"));

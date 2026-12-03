@@ -1434,7 +1434,7 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "lilyco"
-version = "0.3.1"
+version = "0.3.3"
 dependencies = [
  "lilyco-cli",
  "lilyco-core",
@@ -1454,7 +1454,7 @@ dependencies = [
 
 [[package]]
 name = "lilyco-core"
-version = "0.3.2"
+version = "0.3.4"
 dependencies = [
  "serde",
  "serde_json",

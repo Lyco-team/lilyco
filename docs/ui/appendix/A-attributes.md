@@ -174,7 +174,7 @@ Telemetry { key: String, value: serde_json::Value }
 | facade feature `full` | 开 | `tui + web + ultra` |
 | 默认 | `[]` | 只有 CLI + MCP（可移植） |
 | `LILYCO_UI` | `cli\|tui\|web\|mcp\|auto` | 强制后端 |
-| `LILYCO_PORT` | 端口号 | Web 端口（默认 8080，只绑 127.0.0.1） |
+| `LILYCO_PORT` | 端口号 | Web GUI 端口（默认 0，由系统分配空闲端口；只绑 127.0.0.1；显式端口冲突报错） |
 
 ---
 

@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Binary, Clock, Code2, Hash, Sparkles, Wrench } from "lucide-react";
-import { Badge, Button, Card, Input } from "../components/ui/primitives";
+import { BarChart3, Binary, Clock, Code2, Hash, Sparkles, Wrench } from "lucide-react";
+import { Button, Card, Input } from "../components/ui/primitives";
 
 type ToolTab = "json" | "base64" | "sha256" | "timestamp" | "tokens";
 
-export function ToolsPage() {
+export function ToolsPage({ onOpenOperations }: { onOpenOperations?: () => void }) {
   const [tab, setTab] = useState<ToolTab>("json");
 
   // JSON
@@ -111,7 +111,9 @@ export function ToolsPage() {
             100% 浏览器本地计算，不上传任何敏感数据，极速零延迟
           </p>
         </div>
-        <Badge variant="emerald">本地零上传</Badge>
+        {onOpenOperations && <Button className="min-h-11" variant="outline" onClick={onOpenOperations}>
+          <BarChart3 aria-hidden="true" /> 运营管理
+        </Button>}
       </div>
 
       <div className="flex flex-wrap gap-2">

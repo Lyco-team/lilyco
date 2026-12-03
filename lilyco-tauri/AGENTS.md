@@ -5,6 +5,8 @@
 | 项目 | 适合借鉴 | 许可证与用途 |
 | --- | --- | --- |
 | [mountain-loop/yaak](https://github.com/mountain-loop/yaak) | Tauri、Rust 和 React 的真实应用。重点看标签页、操作区与响应区、长请求取消和主题切换。 | MIT 源码。官方预构建二进制使用另行发布的条款。 |
+| [agmmnn/tauri-ui](https://github.com/agmmnn/tauri-ui) | Tauri 与官方 shadcn/ui 的组合。重点看首帧前的窗口显示策略、主题和 WebView 默认行为。 | MIT。参考桌面集成与首帧表现。 |
+| [kopia/kopia](https://github.com/kopia/kopia) | 同一工具同时提供 [命令行和桌面界面](https://kopia.io/docs/features/#both-command-line-and-graphical-user-interfaces)。对照备份配置、启动任务和查看结果在两个入口里的呈现。 | Apache-2.0。参考 CLI 与 GUI 的操作语义映射。 |
 | [farion1231/cc-switch](https://github.com/farion1231/cc-switch) | 同一个桌面窗口管理多个工具时的切换入口、设置分组和状态呈现。 | MIT。参考桌面信息架构。 |
 | [LocalSend/LocalSend](https://github.com/LocalSend/LocalSend#screenshots) | 文件从选择到发送的流程、单个文件与批量状态、桌面和手机的空间适配。 | Apache-2.0。参考布局与文件工作流。 |
 | [mifi/lossless-cut](https://github.com/mifi/lossless-cut) | 本地媒体工具的预览区、批量片段、导出和快捷操作。 | GPL-2.0。用于界面与流程观察。 |

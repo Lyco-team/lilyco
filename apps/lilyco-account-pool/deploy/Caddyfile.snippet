@@ -1,0 +1,10 @@
+# dev.lain42.top（本机没有 Caddy/Nginx；在这个 Rust 门户 router 内反代）
+# 对外：https://dev.lain42.top/api/pool/health
+# 内部：http://127.0.0.1:8793/health
+.route("/api/pool", any(proxy_pool_root))
+.route("/api/pool/", any(proxy_pool_root))
+.route("/api/pool/{*rest}", any(proxy_pool_sub))
+
+# 已在 apps/lain42-portal/src/routes.rs 增加：
+# async fn proxy_pool_root(req: Request) -> Response { proxy_local_service(8793, "", req).await }
+# async fn proxy_pool_sub(Path(rest): Path<String>, req: Request) -> Response { proxy_local_service(8793, &rest, req).await }

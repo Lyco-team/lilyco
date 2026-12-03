@@ -1,0 +1,19 @@
+[package]
+name = "lilyco-vision-wasm"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+lilyco-vision-core = { path = "../../../lilyco-vision-core" }
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+lto = true
+strip = true

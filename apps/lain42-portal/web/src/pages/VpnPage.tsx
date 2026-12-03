@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import {
   Activity,
-  CheckCircle2,
   Copy,
   Download,
   ExternalLink,
   Globe,
   Terminal,
 } from "lucide-react";
-import { apiFetch, type MeResponse, type ProxyQualityNode } from "../lib/api";
+import { apiFetch, type MeResponse, type OfficialProxyAudit, type ProxyQualityReport } from "../lib/api";
 import { Badge, Button, Card } from "../components/ui/primitives";
 import { type CardTier, MembershipCard } from "../components/MembershipCard";
 import { CardCheckoutDrawer } from "../components/CardCheckoutDrawer";
@@ -20,22 +19,62 @@ interface VpnPageProps {
 }
 
 export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
-  const [nodes, setNodes] = useState<ProxyQualityNode[]>([]);
+  const [quality, setQuality] = useState<ProxyQualityReport>();
+  const [qualityError, setQualityError] = useState(false);
+  const [audit, setAudit] = useState<OfficialProxyAudit | null>();
   const [copiedCmd, setCopiedCmd] = useState<string>("");
   const [cycle, setCycle] = useState<"month" | "quarter" | "year" | "3year">("month");
+  const [guideScene, setGuideScene] = useState<"study" | "dev" | "game" | "pro">("dev");
   const [checkout, setCheckout] = useState<{ open: boolean; tier: CardTier; code?: string }>({
     open: false,
     tier: "gold",
   });
+
+  const GUIDE_SCENES = {
+    study: {
+      label: "💬 日常查资料 / 轻度 AI",
+      title: "推荐：¥6 基础月卡（40GB · 2 设备）",
+      desc: "不到一杯奶茶钱，适合查文档、写论文、日常 ChatGPT/Claude 文字对话。",
+      tier: "white" as CardTier,
+      code: "proxy_6m",
+      cta: "一键开通 ¥6 基础月卡",
+    },
+    dev: {
+      label: "🚀 写代码 / AI / 1080P（80%首选）",
+      title: "推荐：¥15 轻量极速月卡（100GB · 3 设备）",
+      desc: "全量自建极速专线、纯净零打扰，Claude Code / GitHub / 油管 1080P 最具性价比主力档。",
+      tier: "silver" as CardTier,
+      code: "proxy_1m",
+      cta: "一键开通 ¥15 主力月卡",
+    },
+    game: {
+      label: "🎮 外服游戏加速 / 4K 影音",
+      title: "推荐：¥30 标准极速月卡（220GB · 5 设备 · 12.7MB/s）",
+      desc: "一份钱 = 网易 UU 游戏加速（¥30/月）+ 全套 AI/4K 专线二合一！Steam / Valorant / CS2 / VRChat 低延迟畅玩。",
+      tier: "gold" as CardTier,
+      code: "proxy_1m_220g",
+      cta: "一键开通 ¥30 旗舰月卡",
+    },
+    pro: {
+      label: "👑 Claude Pro / 商业防封独享 IP",
+      title: "推荐：¥120 商业独享家宽 Pro（1000GB · 10 设备）",
+      desc: "单人独享海外真实原生住宅静态 IP，绝不共享，高价值 Claude Pro/Max 与商业账号防封首选。",
+      tier: "black" as CardTier,
+      code: "proxy_pro_1m",
+      cta: "一键定制 ¥120 独享家宽",
+    },
+  };
+  const activeGuide = GUIDE_SCENES[guideScene];
 
   function openCheckout(tier: CardTier, code?: string) {
     setCheckout({ open: true, tier, code });
   }
 
   useEffect(() => {
-    apiFetch<{ nodes: ProxyQualityNode[] }>("/api/proxy/quality")
-      .then((res) => setNodes(res.nodes || []))
-      .catch(() => {});
+    apiFetch<OfficialProxyAudit>("/api/proxy/official-audit").then(setAudit).catch(() => setAudit(null));
+    apiFetch<ProxyQualityReport>("/api/proxy/quality")
+      .then(setQuality)
+      .catch(() => setQualityError(true));
   }, []);
 
   const copyText = (txt: string, key: string) => {
@@ -48,17 +87,52 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
     <div className="space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <Badge variant="emerald">LYCO Connect · 自动测速容错</Badge>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight">高速代理专线与使用指南</h1>
+          <Badge variant="emerald">LYCO Connect · 代理 + 游戏加速二合一</Badge>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight">高速代理专线与游戏加速指南</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            15 元（100GB）与 30 元（220GB）两档月卡清晰区分，内置 AnyTLS + VLESS Reality + Hy2
-            端口跳跃，每 120 秒自动切至最快线路。
+            精简为 4 档清晰套餐（¥6 / ¥15 / ¥30 / ¥120），内置 AnyTLS + VLESS Reality + Hy2 端口跳跃，自动测速容错。
           </p>
         </div>
-        <Button variant="emerald" onClick={() => onNavigate("shop")}>
-          前往商城开通 / 续费
+        <Button variant="emerald" onClick={() => openCheckout(activeGuide.tier, activeGuide.code)}>
+          {activeGuide.cta}
         </Button>
       </div>
+
+      {/* 3 秒智能选档引导（解决用户“看不懂该买哪个档位”的痛点） */}
+      <Card className="border-emerald-500/40 bg-emerald-500/[0.04] p-4 sm:p-5">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold">🧭 不知道买哪档？选一下你的主要用途，3 秒帮你配好：</span>
+            <Badge variant="emerald">一份钱 = 代理 + 游戏加速</Badge>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(GUIDE_SCENES) as Array<keyof typeof GUIDE_SCENES>).map((k) => (
+              <Button
+                key={k}
+                size="sm"
+                variant={guideScene === k ? "emerald" : "outline"}
+                onClick={() => setGuideScene(k)}
+              >
+                {GUIDE_SCENES[k].label}
+              </Button>
+            ))}
+          </div>
+          <div className="flex flex-col gap-3 rounded-lg border bg-background/80 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="text-sm font-bold text-foreground">{activeGuide.title}</div>
+              <div className="mt-0.5 text-xs text-muted-foreground">{activeGuide.desc}</div>
+            </div>
+            <Button
+              size="sm"
+              variant="emerald"
+              className="shrink-0"
+              onClick={() => openCheckout(activeGuide.tier, activeGuide.code)}
+            >
+              {activeGuide.cta}
+            </Button>
+          </div>
+        </div>
+      </Card>
 
       {/* 4-Tier Interactive 3D Metallic Pass Showcase (点击任意卡片直接弹出收银台购买!) */}
       <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -75,8 +149,8 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
         />
         <MembershipCard
           tier="gold"
-          title="尊享金卡 · 标准极速"
-          holder="12.7MB/S ANYTLS"
+          title="尊享金卡 · 游戏+4K旗舰"
+          holder="12.7MB/S ANYTLS + GAME"
           cardNo="PRXY-220G-GOLD-2026"
           expiresText="¥30 / 月起"
           quotaText="220 GB"
@@ -87,7 +161,7 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
         <MembershipCard
           tier="silver"
           title="极光银卡 · 轻量极速"
-          holder="ZERO-AD EXPRESS"
+          holder="80% USER CHOICE"
           cardNo="PRXY-100G-SLVR-2026"
           expiresText="¥15 / 月起"
           quotaText="100 GB"
@@ -97,14 +171,14 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
         />
         <MembershipCard
           tier="white"
-          title="云雾白卡 · 体验/基础"
-          holder="LAIN42 MEMBER"
-          cardNo="PRXY-FREE-PASS-2026"
-          expiresText="¥1 / ¥6 起"
-          quotaText="10~40 GB"
+          title="云雾白卡 · 基础入门"
+          holder="LAIN42 STARTER"
+          cardNo="PRXY-BASE-PASS-2026"
+          expiresText="¥6 / 月起"
+          quotaText="40 GB"
           compact
-          actionLabel="¥1 起点击体验"
-          onClick={() => openCheckout("white", "proxy_1m_1g")}
+          actionLabel="¥6 起立即开通"
+          onClick={() => openCheckout("white", "proxy_6m")}
         />
       </div>
 
@@ -148,33 +222,11 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
       {/* Pricing Cards by Billing Cycle */}
       {cycle === "month" && (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Card className="flex flex-col justify-between p-5 border-dashed">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold">¥1 体验月卡</span>
-                <Badge variant="outline">公益池 · 含新品推荐</Badge>
-              </div>
-              <div className="mt-3 flex items-baseline gap-1">
-                <span className="text-3xl font-bold">¥1</span>
-                <span className="text-xs text-muted-foreground">/ 月（10 积分）</span>
-              </div>
-              <ul className="mt-3 space-y-1.5 text-xs text-muted-foreground">
-                <li>• 10GB 流量 · 限 1 台设备</li>
-                <li>• 仅开放公益普通节点池</li>
-                <li>• 高峰期优先保障高阶专线</li>
-                <li>• 站内推送云枢自研新软件推荐</li>
-              </ul>
-            </div>
-            <Button className="mt-4 w-full" variant="outline" onClick={() => openCheckout("white", "proxy_1m_1g")}>
-              体验 ¥1 档 (10GB)
-            </Button>
-          </Card>
-
           <Card className="flex flex-col justify-between p-5">
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold">¥6 基础月卡</span>
-                <Badge variant="secondary">常规线路 · 轻新品推荐</Badge>
+                <span className="text-sm font-semibold">¥6 基础入门月卡</span>
+                <Badge variant="secondary">学生/轻度 AI</Badge>
               </div>
               <div className="mt-3 flex items-baseline gap-1">
                 <span className="text-3xl font-bold">¥6</span>
@@ -182,9 +234,9 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
               </div>
               <ul className="mt-3 space-y-1.5 text-xs text-muted-foreground">
                 <li>• 40GB 流量 · 限 2 台设备</li>
-                <li>• 常规基础线路 + 公益节点池</li>
-                <li>• 不含韩国 12.7MB/s 极速优先通道</li>
-                <li>• 适合 AI 文字对话，含轻量新品推荐</li>
+                <li>• 常规稳定线路，查资料 / 写作业够用</li>
+                <li>• 支持 ChatGPT / Claude 文字对话</li>
+                <li>• 随时可补差价升级至极速专线</li>
               </ul>
             </div>
             <Button className="mt-4 w-full" variant="outline" onClick={() => openCheckout("white", "proxy_6m")}>
@@ -192,11 +244,11 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
             </Button>
           </Card>
 
-          <Card className="flex flex-col justify-between p-5">
+          <Card className="flex flex-col justify-between border-sky-500/40 p-5">
             <div>
               <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold">¥15 轻量极速月卡</span>
-                <Badge variant="emerald">100GB · 纯净无打扰</Badge>
+                <Badge variant="emerald">80% 首选 · 纯净</Badge>
               </div>
               <div className="mt-3 flex items-baseline gap-1">
                 <span className="text-3xl font-bold">¥15</span>
@@ -206,33 +258,55 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
                 <li>• 100GB 极速流量 · 3 台设备</li>
                 <li>• 全量韩/美/澳/德/菲自建专线</li>
                 <li>• 支持 AnyTLS + Hy2 端口跳跃</li>
-                <li>• 高优先级供应 · 纯净零推荐打扰</li>
+                <li>• 写代码 / 油管 1080P · 纯净零打扰</li>
               </ul>
             </div>
             <Button className="mt-4 w-full" variant="outline" onClick={() => openCheckout("silver", "proxy_1m")}>
-              选购 ¥15 轻量专线 (100GB)
+              选购 ¥15 主力档 (100GB)
             </Button>
           </Card>
 
           <Card className="flex flex-col justify-between border-emerald-500/60 bg-emerald-500/[0.04] p-5">
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold">¥30 标准极速月卡</span>
-                <Badge variant="emerald">220GB · 最高优先</Badge>
+                <span className="text-sm font-semibold">¥30 游戏+4K 旗舰月卡</span>
+                <Badge variant="emerald">比 UU 更划算</Badge>
               </div>
               <div className="mt-3 flex items-baseline gap-1">
                 <span className="text-3xl font-bold">¥30</span>
                 <span className="text-xs text-muted-foreground">/ 月（300 积分）</span>
               </div>
               <ul className="mt-3 space-y-1.5 text-xs text-muted-foreground">
-                <li>• 220GB 大流量 · 5 台设备</li>
-                <li>• 韩国 12.7MB/s AnyTLS 最高优先</li>
-                <li>• 4K 流媒体 / Claude Code / GitHub 满速</li>
-                <li>• 纯净零打扰 · 120s 自动容错切换</li>
+                <li>• 220GB 大流量 · 5 台设备 · 12.7MB/s</li>
+                <li>• Steam/Valorant/CS2/VRChat 游戏加速</li>
+                <li>• 4K 流媒体 / Claude Code 满速优先</li>
+                <li>• 一份钱替代 ¥30 游戏加速器 + 专线</li>
               </ul>
             </div>
             <Button className="mt-4 w-full" variant="emerald" onClick={() => openCheckout("gold", "proxy_1m_220g")}>
-              推荐：选购 ¥30 主力档 (220GB)
+              推荐：选购 ¥30 旗舰档 (220GB)
+            </Button>
+          </Card>
+
+          <Card className="flex flex-col justify-between border-amber-500/60 bg-amber-500/[0.04] p-5">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold">👑 独享家宽 Pro 月卡</span>
+                <Badge variant="amber">单人独享 IP</Badge>
+              </div>
+              <div className="mt-3 flex items-baseline gap-1">
+                <span className="text-3xl font-bold">¥120</span>
+                <span className="text-xs text-muted-foreground">/ 月（1200 积分）</span>
+              </div>
+              <ul className="mt-3 space-y-1.5 text-xs text-muted-foreground">
+                <li>• 1000GB 独享流量 · 10 台设备</li>
+                <li>• 海外真实原生住宅静态 IP（绝不共享）</li>
+                <li>• Claude Pro/Max & 商业账号防封专用</li>
+                <li>• 1 对 1 专属交付与工单直通</li>
+              </ul>
+            </div>
+            <Button className="mt-4 w-full" variant="outline" onClick={() => openCheckout("black", "proxy_pro_1m")}>
+              定制 ¥120 独享家宽
             </Button>
           </Card>
         </div>
@@ -254,7 +328,7 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
                 每月 100GB 全量自建极速专线（共 300GB），3 台设备，纯净零打扰。
               </p>
             </div>
-            <Button className="mt-4 w-full" variant="outline" onClick={() => onNavigate("shop")}>
+            <Button className="mt-4 w-full" variant="outline" onClick={() => openCheckout("silver", "proxy_15_3m")}>
               选购轻量季卡 (¥40.5)
             </Button>
           </Card>
@@ -262,7 +336,7 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
           <Card className="flex flex-col justify-between border-emerald-500/50 bg-emerald-500/[0.03] p-5">
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold">¥30 标准极速 · 季卡（9 折）</span>
+                <span className="text-sm font-semibold">¥30 游戏+4K 旗舰 · 季卡（9 折）</span>
                 <Badge variant="emerald">660GB / 90 天</Badge>
               </div>
               <div className="mt-3 flex items-baseline gap-1">
@@ -273,8 +347,8 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
                 每月 220GB 标准极速专线（共 660GB），5 台设备，韩国 12.7MB/s AnyTLS 最高优先供应，纯净零打扰。
               </p>
             </div>
-            <Button className="mt-4 w-full" variant="emerald" onClick={() => onNavigate("shop")}>
-              选购标准季卡 (¥81)
+            <Button className="mt-4 w-full" variant="emerald" onClick={() => openCheckout("gold", "proxy_3m")}>
+              选购旗舰季卡 (¥81)
             </Button>
           </Card>
 
@@ -292,7 +366,7 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
                 单人独享原生住宅家宽静态 IP，Claude Pro/Max 零风控专用，3000GB / 90 天，1 对 1 定制交付。
               </p>
             </div>
-            <Button className="mt-4 w-full" variant="emerald" onClick={() => onNavigate("shop")}>
+            <Button className="mt-4 w-full" variant="emerald" onClick={() => openCheckout("black", "proxy_pro_3m")}>
               开通独享家宽季卡 (¥324)
             </Button>
           </Card>
@@ -300,26 +374,7 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
       )}
 
       {cycle === "year" && (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Card className="flex flex-col justify-between p-5 border-dashed">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold">公益体验年卡</span>
-                <Badge variant="outline">公益池 · 含新品推荐</Badge>
-              </div>
-              <div className="mt-3 flex items-baseline gap-1">
-                <span className="text-3xl font-bold">¥9.9</span>
-                <span className="text-xs text-muted-foreground">/ 年（折 ¥0.83/月）</span>
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                全年 120GB，限 1 台设备，仅开放公益普通节点池，站内推送云枢自研新软件推荐。
-              </p>
-            </div>
-            <Button className="mt-4 w-full" variant="outline" onClick={() => onNavigate("shop")}>
-              选购 ¥9.9 公益年卡
-            </Button>
-          </Card>
-
+        <div className="grid gap-4 md:grid-cols-3">
           <Card className="flex flex-col justify-between p-5">
             <div>
               <div className="flex items-center justify-between">
@@ -331,10 +386,10 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
                 <span className="text-xs text-muted-foreground">/ 年（折 ¥4.8/月）</span>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                全年 480GB，限 2 台设备，常规基础线路 + 公益池，展示轻量云枢自研新品推荐。
+                全年 480GB，限 2 台设备，常规稳定基础线路，适合日常查资料与轻度 AI 对话。
               </p>
             </div>
-            <Button className="mt-4 w-full" variant="outline" onClick={() => onNavigate("shop")}>
+            <Button className="mt-4 w-full" variant="outline" onClick={() => openCheckout("white", "proxy_1y_140g")}>
               选购 ¥58 基础年卡
             </Button>
           </Card>
@@ -353,7 +408,7 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
                 全年 1200GB（100GB/月），3 台设备，全量自建极速专线，高优先供应，纯净零打扰。
               </p>
             </div>
-            <Button className="mt-4 w-full" variant="outline" onClick={() => onNavigate("shop")}>
+            <Button className="mt-4 w-full" variant="outline" onClick={() => openCheckout("silver", "proxy_15_1y")}>
               选购 ¥144 轻量年卡
             </Button>
           </Card>
@@ -361,7 +416,7 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
           <Card className="flex flex-col justify-between border-emerald-500/60 bg-emerald-500/[0.04] p-5">
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold">¥30 标准极速年卡（8 折）</span>
+                <span className="text-sm font-semibold">¥30 游戏+4K 旗舰年卡（8 折）</span>
                 <Badge variant="amber">2640GB · 省 ¥72</Badge>
               </div>
               <div className="mt-3 flex items-baseline gap-1">
@@ -372,8 +427,8 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
                 全年 2640GB（220GB/月），5 台设备，韩国 12.7MB/s AnyTLS 最高优先 + 纯净零打扰。
               </p>
             </div>
-            <Button className="mt-4 w-full" variant="emerald" onClick={() => onNavigate("shop")}>
-              选购 ¥288 标准年卡
+            <Button className="mt-4 w-full" variant="emerald" onClick={() => openCheckout("gold", "proxy_1y")}>
+              选购 ¥288 旗舰年卡
             </Button>
           </Card>
         </div>
@@ -509,49 +564,46 @@ export function VpnPage({ me, onRefreshMe, onNavigate }: VpnPageProps) {
         </div>
       </Card>
 
-      {/* Live Node Throughput Table */}
-      <Card className="overflow-hidden">
-        <div className="flex items-center justify-between border-b px-5 py-3.5">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <Activity className="h-4 w-4 text-emerald-500" />
-            实时节点吞吐监控（全部实测存活）
-          </div>
-          <Badge variant="outline">自动测速周期: 120s</Badge>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b bg-muted/50 text-muted-foreground">
-              <tr>
-                <th className="px-5 py-2.5 font-medium">节点名称</th>
-                <th className="px-4 py-2.5 font-medium">协议</th>
-                <th className="px-4 py-2.5 font-medium">均速 (MB/s)</th>
-                <th className="px-4 py-2.5 font-medium">峰值 (MB/s)</th>
-                <th className="px-4 py-2.5 font-medium">状态</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {nodes.map((n) => (
-                <tr key={n.name} className="hover:bg-muted/30">
-                  <td className="px-5 py-2.5 font-medium">{n.name}</td>
-                  <td className="px-4 py-2.5">
-                    <Badge variant="secondary">{n.protocol}</Badge>
-                  </td>
-                  <td className="px-4 py-2.5 font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-                    {(n.kbps / 1024).toFixed(2)} MB/s
-                  </td>
-                  <td className="px-4 py-2.5 font-mono text-muted-foreground">
-                    {(n.peak_kbps / 1024).toFixed(2)} MB/s
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> 正常
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <Card className="p-4 md:p-5 space-y-3">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <Activity className="h-4 w-4" aria-hidden="true" /> 主站代理节点状态
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {quality ? `${quality.source} · ${quality.stale ? "上次检测结果" : "网关连通性检测"}${quality.tested_at ? " · " + quality.tested_at : ""}` : qualityError ? "主站节点监测暂时不可用" : "正在读取检测结果…"}
+        </p>
+        {quality && quality.nodes.length === 0 && <p className="text-sm text-muted-foreground">暂无节点检测结果</p>}
+        {quality && quality.nodes.length > 0 && (
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {quality.nodes.map((node, index) => (
+              <li key={node.name + index} className="min-w-0 rounded-lg border p-3 space-y-1">
+                <div className="font-medium text-sm break-words">{node.name}</div>
+                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  <span>{node.protocol}</span>
+                  <span>{node.latency_ms != null ? node.latency_ms.toFixed(0) + " ms" : "延迟未知"}</span>
+                  <Badge variant={node.state === "reachable" ? "emerald" : "outline"}>
+                    {node.state === "reachable" ? "可达" : node.state === "unreachable" ? "不可达" : "未核实"}
+                  </Badge>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <details className="rounded-lg border px-3">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">主站 HTTPS 审核</summary>
+          <p className="pb-3 text-sm text-muted-foreground">{audit ? `lain42.top · ${new Date(audit.checked_unix * 1000).toLocaleString("zh-CN")} · ${audit.rows.filter((row) => row.state === "approved").length} / ${audit.rows.length} 通过` : audit === null ? "暂无有效审核快照" : "正在读取审核结果…"}</p>
+          {audit && <ul className="grid gap-2 pb-3 sm:grid-cols-2 xl:grid-cols-3">
+            {audit.rows.map((row, index) => <li className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm" key={`${row.region}-${row.protocol}-${index}`}>
+              <span>{row.region} · {row.protocol.toUpperCase()}</span>
+              <Badge variant={row.state === "approved" ? "emerald" : "outline"}>
+                {row.state === "approved" ? "通过" : row.state === "slow" ? "超出时限" : "HTTPS 失败"}
+              </Badge>
+              {row.elapsed_ms != null && <span className="text-muted-foreground">{row.elapsed_ms} ms</span>}
+            </li>)}
+          </ul>}
+        </details>
+        <a className="inline-flex min-h-11 items-center gap-1 text-sm underline" href="https://lain42.top/sub/">
+          主站已有订阅请在原站管理 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
       </Card>
 
       {/* Multi-Platform Tutorial + VPS Deploy */}

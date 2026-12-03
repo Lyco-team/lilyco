@@ -73,12 +73,12 @@ export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
         authMode === "login"
           ? { username: username.trim(), password }
           : { username: username.trim(), password, email: email.trim() };
-      const res = await apiFetch<{ token?: string; detail?: string }>(path, {
+      const res = await apiFetch<{ token?: string; admin_token?: string | null; detail?: string }>(path, {
         method: "POST",
         body: JSON.stringify(payload),
       });
       if (res.token) {
-        setToken(res.token);
+        setToken(res.token, res.admin_token ?? undefined);
         onRefreshMe();
         setAuthMsg({
           ok: true,

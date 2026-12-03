@@ -14,7 +14,7 @@ LILYCO_UI=ultra LILYCO_PORT=8090 cargo run -p <你的载体>
 | 层 | 实现 |
 |---|---|
 | 编辑器内核 | GrapesJS 0.22.5，`lilyco-ultra-ui/assets/grapesjs.min.js`（1.1 MB，保留 BSD 头） |
-| 加载方式 | `include_str!` 编译期内嵌，`GET /assets/grapesjs.min.js` 返回，无 CDN、无构建链；文件首部保留 `BSD-3-Clause` 版权注释（Copyright (c) 2016-present Artem Buryakov） |
+| 加载方式 | `include_str!` 编译期内嵌，`GET /assets/grapesjs.min.js` 返回，无 CDN、无构建链；文件首部保留上游 LICENSE 原文的 `BSD-3-Clause` 版权声明（Copyright (c) 2017-current, Artur Arseniev） |
 | 设计器扩展 | 页面内脚本：组件块、锚点约束、蓝图视图、设备帧、对齐/分布、模板、序列化 |
 | 导出链路 | `DesignDoc` → `spec`（`布局: "absolute"` + `位置[]`）→ `generator` → React HTML |
 | 离线约束 | `canvas.styles/scripts = []`、`cssIcons = ''`，审计实测外部请求 0 |
@@ -159,6 +159,8 @@ FAIL（Tab/方向键/Delete/Ctrl+Shift+Z/纯键盘连线/4px 对齐线），均�
 
 审计方式：headless Chromium + CDP（`Runtime.evaluate` / `Network` / `Runtime.exceptionThrown`），逐项断言。
 另测 `/graph`（LiteGraph）与 `/blocks`（Scratch 积木）未受本轮影响。
+
+文档校验：解析 Markdown `](…)` 与 `[x]: …` 引用并对相对路径做 `exists` 检查，结果 `links=0 broken=0`。
 
 ## 9. 已知限制
 

@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | [qwerprog/bili-tools](https://github.com/qwerprog/bili-tools) | Rust CLI 的中文帮助、分组示例、主题色和 Unicode 宽度处理。重点看 [终端 UI 模块](https://github.com/qwerprog/bili-tools/tree/main/src/ui) 的主题和降级策略。 | MIT。原始推荐，优先对照终端输出。 |
 | [cli/cli](https://github.com/cli/cli) | 用留白、缩进和分组建立终端层次，颜色辅助状态，帮助里放可执行示例。参见 [GitHub CLI 的排版规范](https://github.com/cli/cli/blob/trunk/docs/primer/foundations/README.md)。 | MIT。参考输出约定和帮助组织。 |
+| [BurntSushi/ripgrep](https://github.com/BurntSushi/ripgrep) | [短帮助与长帮助](https://github.com/BurntSushi/ripgrep/tree/master/crates/core/flags/doc) 分别服务快速扫描和详细查阅，适合对照 Lilyco 的 `-h` 与 `--help`。 | MIT 或 Unlicense。参考帮助层次和选项说明。 |
 | [charmbracelet/gum](https://github.com/charmbracelet/gum) | 选择列表、确认、输入和状态提示的密度与视觉一致性。 | MIT。参考交互样式。 |
 | [console-rs/indicatif](https://github.com/console-rs/indicatif) | Rust 进度条、spinner 和多任务进度。接入前先核对现有 `Progress` 事件能否直接驱动呈现。 | MIT。可评估局部复用。 |
 | [Nukesor/pueue](https://github.com/Nukesor/pueue) | 把任务状态、日志和 JSON 输出做成可分别调用的命令。 | Apache-2.0。适合查看长任务回顾。 |

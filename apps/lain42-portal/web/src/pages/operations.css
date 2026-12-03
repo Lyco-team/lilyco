@@ -1,0 +1,53 @@
+.operations {
+  --ops-canvas:#f6f7f9; --ops-surface:#fff; --ops-secondary:#f1f3f5; --ops-line:#e0e3e8;
+  --ops-control:#7d8794; --ops-ink:#16191d; --ops-muted:#5f6b7a; --ops-accent:#2563eb; --ops-on-accent:#fff;
+  color:var(--ops-ink); background:var(--ops-canvas); border:1px solid var(--ops-line); border-radius:12px;
+  padding:clamp(12px,2.5vw,28px); min-width:0;
+}
+.dark .operations {
+  --ops-canvas:#0d1014; --ops-surface:#151a20; --ops-secondary:#1b2128; --ops-line:#28313b;
+  --ops-control:#5f6d7c; --ops-ink:#e7eaee; --ops-muted:#9aa6b4; --ops-accent:#6ea1ff; --ops-on-accent:#0b1220;
+}
+.operations h1 { font-size:clamp(1.45rem,3vw,2.05rem); line-height:1.25; font-weight:720; }
+.operations h2 { font-size:1rem; line-height:1.45; font-weight:650; }
+.ops-header,.ops-section-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; min-width:0; }
+.ops-header { margin-bottom:20px; }
+.ops-nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr)); gap:8px; margin-bottom:20px; }
+.ops-toolbar { display:flex; align-items:end; flex-wrap:wrap; gap:8px; }
+.ops-button { min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:6px 10px;
+  border:1px solid var(--ops-control); border-radius:8px; background:var(--ops-surface); color:var(--ops-ink); font-size:.875rem; font-weight:620;
+  text-decoration:none; cursor:pointer; transition:background 150ms,color 150ms; }
+.ops-button:hover { background:var(--ops-secondary); }
+.ops-button[aria-pressed="true"] { background:var(--ops-accent); color:var(--ops-on-accent); border-color:var(--ops-accent); }
+.ops-button:disabled { opacity:.65; cursor:wait; }
+.ops-button:focus-visible,.ops-field :is(input,select):focus-visible { outline:2px solid var(--ops-accent); outline-offset:2px; }
+.ops-field { display:flex; flex-direction:column; gap:4px; min-width:0; font-size:.875rem; color:var(--ops-muted); }
+.ops-field :is(input,select) { min-width:0; width:100%; min-height:44px; padding:6px 10px; border:1px solid var(--ops-control);
+  border-radius:8px; background:var(--ops-surface); color:var(--ops-ink); font-size:1rem; }
+.ops-check { display:flex; gap:8px; align-items:center; min-height:44px; }
+.ops-check input { accent-color:var(--ops-accent); }
+.ops-stack,.ops-grid { display:grid; min-width:0; gap:12px; }
+.ops-grid-two { grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); }
+.ops-grid-four { grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); }
+.ops-card { min-width:0; padding:clamp(12px,2vw,20px); border:1px solid var(--ops-line); border-radius:8px; background:var(--ops-surface); overflow-wrap:anywhere; }
+.ops-card > :not(:first-child) { margin-top:10px; }
+.ops-muted { color:var(--ops-muted); font-size:.85rem; line-height:1.55; }
+.ops-mono,.ops-metric strong { font-variant-numeric:tabular-nums; }
+.ops-metric strong { display:block; font-size:clamp(1.5rem,3vw,2.15rem); line-height:1.2; }
+.ops-chart { height:16rem; min-width:0; }
+.ops-empty { border:1px solid var(--ops-line); border-radius:8px; text-align:center; padding:24px 12px; color:var(--ops-muted); font-size:.9rem; }
+.ops-breakdown,.ops-list { margin:0; padding:0; list-style:none; }
+.ops-breakdown li,.ops-list > * { display:grid; gap:6px; padding:9px 0; min-width:0; }
+.ops-list > * { grid-template-columns:minmax(0,1fr) auto; }
+.ops-list > * + * { border-top:1px solid var(--ops-line); }
+.ops-breakdown li > div:first-child { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; }
+.ops-progress { height:7px; background:var(--ops-secondary); border-radius:4px; overflow:hidden; }
+.ops-progress span { display:block; height:100%; background:var(--ops-accent); }
+.ops-catalog > li { grid-template-columns:2fr 1fr 1fr auto; align-items:start; gap:12px; }
+.ops-status { padding:3px 8px; border:1px solid var(--ops-line); border-radius:6px; font-size:.78rem; color:var(--ops-muted); width:max-content; }
+@media (max-width:720px) {
+  .ops-catalog > li { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .ops-catalog > li > :first-child { grid-column:1/-1; }
+  .ops-list:not(.ops-catalog) > * { grid-template-columns:minmax(0,1fr); }
+}
+@media (prefers-reduced-motion:reduce) { .ops-button { transition:none; } }

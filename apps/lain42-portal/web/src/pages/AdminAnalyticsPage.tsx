@@ -56,10 +56,11 @@ const PIE_COLORS = ["#f97316", "#10b981", "#3b82f6", "#a855f7", "#eab308", "#ec4
 interface AdminAnalyticsPageProps {
   me: MeResponse | null;
   onNeedAuth: () => void;
+  initialTab?: "analytics" | "users";
 }
 
-export function AdminAnalyticsPage({ me, onNeedAuth }: AdminAnalyticsPageProps) {
-  const [subTab, setSubTab] = useState<"analytics" | "users">("users");
+export function AdminAnalyticsPage({ me, onNeedAuth, initialTab = "users" }: AdminAnalyticsPageProps) {
+  const [subTab, setSubTab] = useState<"analytics" | "users">(initialTab);
   const [data, setData] = useState<AnalyticsSummary | null>(null);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);

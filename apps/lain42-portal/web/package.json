@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build --mode pool",
+    "build:main": "tsc -b && vite build",
+    "build:pool": "tsc -b && vite build --mode pool",
     "preview": "vite preview"
   },
   "dependencies": {

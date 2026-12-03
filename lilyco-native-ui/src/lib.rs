@@ -41,17 +41,40 @@ pub fn App() -> impl IntoElement {
 
     let col = view()
         .flex_col()
-        .gap_2()
+        .gap_4()
         .child(
             text(s.window.title.clone())
                 .text_size(px(24.0))
                 .font_weight(FontWeight::BOLD),
         )
-        .children(children)
         .child(
-            text(move || format!("状态: {}", render::fmt_map(&values.get()))).text_size(px(12.0)),
+            view()
+                .flex_col()
+                .gap_3()
+                .p_4()
+                .rounded_md()
+                .border(px(1.0))
+                .border_color(move || theme().border)
+                .bg(move || theme().card)
+                .text_color(move || theme().card_foreground)
+                .children(children),
         )
-        .child(text(move || notice.get().unwrap_or_default()).text_size(px(13.0)));
+        .child(
+            view()
+                .flex_col()
+                .gap_2()
+                .px_4()
+                .py_3()
+                .rounded_md()
+                .bg(move || theme().muted)
+                .child(
+                    text(move || format!("状态: {}", render::fmt_map(&values.get())))
+                        .text_size(px(12.0))
+                        .text_color(move || theme().muted_foreground),
+                )
+                .child(text(move || notice.get().unwrap_or_default()).text_size(px(13.0))),
+        )
+        .w_full();
 
     view()
         .flex_1()

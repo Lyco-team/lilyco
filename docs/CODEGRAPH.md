@@ -85,23 +85,28 @@ Windows 包在 `tests/notices.py` 对 `packaging/webview2-sdk.json` 固定的官
 
 | crate | 版本 | 依赖 | 职责一句话 |
 |---|---|---|---|
-| `lilyco-core` | 0.3.5 | serde/thiserror，`ui-schema` 可选 schemars | 领域模型、执行校验、UI 动作（`UiAction`）、图片语义组件与 Web 数据契约 |
+| `lilyco-core` | 0.3.6 | serde/thiserror，`ui-schema` 可选 schemars | 领域模型、执行校验、UI 动作（`UiAction`）、图片语义组件与 Web 数据契约 |
 | `lilyco-macros` | 0.3.1 | syn/quote | `#[derive(App)]` / `#[derive(ValueEnum)]` 代码生成，可嵌入应用语言包 |
 | `lilyco-cli` | 0.3.1 | core + clap | 参数类型、分组帮助、面向人员和程序的输出 |
 | `lilyco-tui` | 0.3.7 | core + ratatui + syntect（纯 Rust）；可选 `image` feature（ratatui-image 9 / image） | 表单状态机、语义视图渲染、聊天模板（会话/消息双焦点、选择、输入、确认、intent）、keymap/theme 外置、代码块语法高亮、图片图形/降级 |
-| `lilyco-gui` | 0.3.3 | core + axum/tokio + toml | 默认 shadcn/ui、双语资源、SSE 与 Agent 自描述 |
+| `lilyco-gui` | 0.3.4 | core + axum/tokio + toml | 默认 shadcn/ui、双语资源、SSE 与 Agent 自描述 |
 | `lilyco-mcp` | 0.3.0 | core（零额外依赖） | MCP 2024-11-05 stdio 服务器 + 进度通知 |
+| `lilyco-serve` | 0.2.2 | core + axum + tokio + schemars | 无头 OpenAPI、直接 REST/SSE、托管文件作业、续接与产物下载 |
 | `lilyco-tauri` | 0.3.2 | Tauri + lbin sidecar | Office 原生选文件、拖放、双语界面和结果 |
 | `lilyco-native-ui` | 0.3.1 | 独立 workspace，NSH/GTK4 | `UiSpec` 原生渲染、表单焦点和选择状态 |
-| `lilyco` | 0.3.3 | 全部；TUI 图片可选 `tui-image` | **唯一组合根**：后端自动选择 + 各形态入口 |
+| `lilyco` | 0.3.10 | 全部；TUI 图片可选 `tui-image` | **唯一组合根**：后端自动选择 + 各形态入口，`serve_openapi_with` 允许应用配置 HTTP 宿主 |
 | `lilyco-dev` | 0.3.0 | facade | **元 CLI**（bin `lilyco`）：`new` 脚手架 / `build` / `run` / `doc` 能力表 —— 它自己就是四命令的 dogfooding 样板 |
-| `lilyco-vision` | 0.3.1 | facade + image + vtracer + tempfile | 原有八视觉工具；截图独立临时 profile，图片工坊通过 MCP 复用 |
+| `lilyco-vision` | 0.3.3 | facade + vision-core + image + vtracer + tempfile | 截图使用独立临时 profile，图片工坊通过 MCP 复用。`lvision --serve` 提供托管裁剪 |
+| `lilyco-vision-core` | 0.1.0 | 无 | `no_std` 区域解析、边界裁切和 RGBA 像素复制，供 `lvision` 与便携裁剪应用共享 |
 | `lilyco-web2cli` | 0.3.2 | facade + ureq + html5ever + tungstenite + base64 + url + regex + toml + tempfile | **Web2CLI**：网页 / OpenAPI / HAR 自动发现并编译为 `Registry`（CLI / TUI / Web / MCP），内置 Cloudflare 响应诊断、ego-lite 人工交接、分类资料库（`vault`）、多格式 Cookie 导入、CDP 多层 `iframe` 控制、多步向导与人类审核闸门（`review`/`wizard`）、成功模板沉淀（`recipe`） |
 | `lilyco-chatgpt` | 0.3.0 | facade + ureq + serde_json + tungstenite（CDP 客户端：`login --from browser` 抓登录态、`ask` 的 chat 路径驱动网页，纯 Rust）+ axum/tokio/async-stream（可选 `server` feature：`serve` 命令的 OpenAI 兼容端） | **ChatGPT**（bin `lchatgpt`）：把 chatgpt.com 账号后端写成四端命令 —— 会话历史只读（`whoami`/`usage`/`models`/`list`/`show-conversation`/`search`/`auth`，全 T0）、两条发送路径（`ask`，T1）、登录态入库（`login`，T1）与一个 OpenAI 兼容 HTTP 端（`serve`，T1，给 dsh 之类的外部宿主当模型 provider）。**两种额度分开花**：`ask` 默认走 chat 额度（驱动已登录 chatgpt.com 的 chromium 发、用自己的 Bearer 走 REST 读回），codex 额度必须显式 `--allow-codex` 才动。产物是单一自包含二进制：凭证按 env → `LCHATGPT_AUTH_FILE` → 自己的仓库 `~/.local/share/lchatgpt/auth.json` → `~/.codex/auth.json` 回落，**可选**地用浏览器（登录态来源 + chat 路径要驱动的那台），端口没人照样可用 |
 | `lilyco-account-pool` | 0.1.0 | 独立 workspace：`axum` + `rusqlite` + `aes-gcm` + `hmac` | BYO 私有账号池服务：dev HMAC / 生产 HS256 JWT 双鉴权、`X-Pool-API-Key` Agent 接入、凭证 AES-256-GCM 加密、服务器侧 Buddy Switch 签到调度；公网路由须单独验证发布，调试入口为 `127.0.0.1:8793` |
 | `lilyco-permission` | 0.1.0 | serde + serde_json + thiserror + toml | 能力/资源/字段三层权限策略：默认拒绝、deny 覆盖 allow、资源通配、字段 allow/deny、写操作二次确认与 JSONL 审计；供 Agent 工具网关复用 |
 
 Android/Termux：`lilyco --no-default-features` 剩 CLI+MCP（crossterm/axum 被特性门控）。
+
+便携裁剪样本见 [apps/vision-portable](../apps/vision-portable/README.md)。`lilyco-vision-core/src/lib.rs` 提供 `Region::parse` 和 `crop_rgba`，桌面与移动页面通过 WASM 调用，Cortex-M4 固件直接链接同一个 crate。
+`lilyco-vision/src/crop.rs` 的 `Crop::scale` 在省略时回退到 1，MCP 与托管裁剪保留同样的倍率语义。
 
 ## 2. lilyco-core（领域核心）
 
@@ -161,8 +166,9 @@ Android/Termux：`lilyco --no-default-features` 剩 CLI+MCP（crossterm/axum 被
 ### lilyco-gui（`lilyco-gui/src/`，按职责分文件；对外只有 `GuiRenderer` / `RunnerFn` / `TOKEN_HEADER`）
 | 符号 | 位置 | 说明 |
 |---|---|---|
-| `serve_app::<A>()` | `lib.rs:165` | 单命令：**内部建单命令注册表**再走 `serve_registry`（只有那条路登记取消句柄，见 DESIGN.md §8.6）；`serve(schema, runner):81` 是给自定义 runner 的逃生口（页面据此不画「取消」） |
-| `serve_registry()` | `lib.rs:97` | **多命令**；`GET /?cmd=xxx` 渲染对应表单 + 下拉切换 |
+| `serve_app::<A>()` | `lib.rs` | 单命令：**内部建单命令注册表**再走 `serve_registry`（只有那条路登记取消句柄，见 DESIGN.md §8.6）；`serve(schema, runner)` 是给自定义 runner 的逃生口（页面据此不画「取消」） |
+| `serve_registry()` | `lib.rs` | **多命令**；`GET /?cmd=xxx` 渲染对应表单 + 下拉切换 |
+| `GuiRenderer::bind()` / `try_serve*()` | `lilyco-gui/src/lib.rs` | 回环端口 0 原子分配，URL 取实际监听地址；显式端口冲突返回 I/O 错误，不启动浏览器；保留旧入口 |
 | `serve_state()` | `lilyco-gui/src/lib.rs` | `/` 加载 shadcn/ui，`/classic` 加载经典控制台，路由共用回环令牌中间件 |
 | `UiCatalog` / `UiRunRequest` | `lilyco-core/src/web_ui.rs` | 可见命令、参数、槽位、执行请求。由可选 `ui-schema` 导出 JSON Schema，前端用生成的 TypeScript 类型 |
 | `catalog()` | `lilyco-gui/src/shadcn.rs:24` | `/ui/catalog` 提供类型化数据，含可选的 CLI 可执行文件与调用方式。适配器按 `ArgKind` 转换控件输入，按 `Component` 和 SSE 更新视图 |
@@ -196,12 +202,13 @@ Android/Termux：`lilyco --no-default-features` 剩 CLI+MCP（crossterm/axum 被
 
 | 符号 | 行 | 说明 |
 |---|---|---|
+| `command()` / `CommandBuilder` | `lilyco/src/command.rs` | 可选无宏入口：about/arg/required/safety/handle → 现有 RegisteredCommand；保留 derive API 与四端执行、安全门；示例 lilyco/examples/macro_free.rs |
 | `detect_backend()` | 123 | 显式 `--mcp/--gui/--tui` 优先于 `LILYCO_UI`。仅无参数的交互式终端自动进入 TUI |
 | `run::<A>()` / `run_with()` | 165 / 170 | 单命令四端自动选择 |
 | `serve_mcp()` | 189 | 注册表 → MCP 服务器 |
 | `run_cli_registry()` | 206 | 注册表 → clap 子命令 |
 | `run_tui_registry()` | 220 | 注册表 → TUI 命令选择页（起不来回退 CLI 多命令） |
-| `run_web_registry()` | 243 | 注册表 → Web 控制台（`?cmd=` 下拉 + `/run` 显式分发） |
+| `run_web_registry()` | 243 | 注册表 → Web 控制台（`?cmd=` 下拉 + `/run` 显式分发）；`LILYCO_PORT` 默认 0，显式无效端口报错 |
 | `run_registry()` | 282 | **多命令一行启动**：按 `detect_registry_backend()` 自动分发 |
 | `run_registry_with()` | 300 | 显式指定后端；**按调用面注入 SafetyPolicy**（MCP→`DenyElevated`，其余→`Interactive`） |
 | `run_registry_with_policy()` | 315 | 调用方自带策略（逃生舱，业务通常不要用） |

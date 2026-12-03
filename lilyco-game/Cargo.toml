@@ -1,0 +1,30 @@
+[package]
+name = "lilyco-game"
+version.workspace = true
+edition = "2021"
+description = "lgame — 游戏运行域：RGSS3/Black Souls 本机启动 + 资源解包 + 跨平台内核，四端 (CLI / TUI / Web / MCP)"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/lilyco-42/lilyco"
+keywords = ["cli", "game", "rgss", "mcp"]
+categories = ["command-line-interface", "games"]
+
+[[bin]]
+name = "lgame"
+path = "src/main.rs"
+
+[dependencies]
+lilyco = { version = "0.3", path = "../lilyco", optional = true, default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[features]
+default = ["full"]
+full = ["dep:lilyco", "lilyco/full"]
+android = ["dep:lilyco"]
+
+[dev-dependencies]
+tempfile = "3"
+
+[package.metadata.binstall]
+pkg-url = "https://github.com/lilyco-42/lilyco/releases/download/v{ version }/{ name }-{ target }{ binary-ext }"
+pkg-fmt = "bin"

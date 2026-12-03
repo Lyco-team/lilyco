@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hans">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -10,54 +10,68 @@
   <body>
     <main class="wrap">
       <header class="head">
-        <h1><img class="brand-icon" src="./app-icon.png" alt="" width="48" height="48" /> lilyco office</h1>
-        <p class="lede">
-          选一份办公文件，看它里面到底写了什么 —— 结构与说法都按文件自己写的交，不替文件补。
-        </p>
+        <div>
+          <h1><img class="brand-icon" src="./app-icon.png" alt="" width="48" height="48" /> lilyco office</h1>
+          <p class="lede" data-i18n="description">查看办公文件的内容、结构和属性。</p>
+        </div>
+        <select id="language" class="btn language" aria-label="语言" hidden>
+          <option value="system" data-i18n="language_system">跟随系统</option>
+          <option value="zh-CN" data-i18n="language_chinese" lang="zh-CN">简体中文</option>
+          <option value="en" data-i18n="language_english" lang="en">English</option>
+        </select>
       </header>
 
-      <section class="card" aria-labelledby="pick-h">
-        <h2 id="pick-h">一、要看的文件</h2>
-        <div class="row">
-          <button type="button" id="pick" class="btn">挑一份文件…</button>
-          <span id="picked" class="path" role="status" aria-live="polite">还没选</span>
-        </div>
-      </section>
+      <div class="workspace">
+        <div class="controls">
+          <section class="card" aria-labelledby="pick-h">
+            <h2 id="pick-h" data-i18n="file">文件</h2>
+            <div id="dropzone" class="dropzone">
+              <button type="button" id="pick" class="btn" aria-keyshortcuts="Control+O Meta+O" disabled>
+                <span data-i18n="pick">选择文件</span>
+                <kbd aria-hidden="true" id="pick-key">Ctrl+O</kbd>
+              </button>
+              <p id="drop" class="hint" data-i18n="drop">也可以将一份文件拖到窗口。</p>
+              <div id="picked" class="path" role="status"></div>
+            </div>
+          </section>
 
-      <section class="card" aria-labelledby="cmd-h">
-        <h2 id="cmd-h">二、问它什么</h2>
-        <div id="commands" class="cmds" role="group" aria-label="可问的问题"></div>
-        <p id="hint" class="hint" role="status" aria-live="polite"></p>
-        <div class="row">
-          <button type="button" id="run" class="btn primary" disabled>读</button>
-          <span id="state" class="state"></span>
+          <section class="card" aria-labelledby="cmd-h">
+            <h2 id="cmd-h" data-i18n="commands">查看项目</h2>
+            <p class="hint" data-i18n="command_empty">请选择要查看的项目。</p>
+            <div id="commands" class="cmds" role="group" aria-labelledby="cmd-h"></div>
+            <div class="actions">
+              <button type="button" id="run" class="btn primary" aria-keyshortcuts="Control+Enter Meta+Enter" disabled>
+                <span id="run-label" data-i18n="run">读取</span>
+                <kbd aria-hidden="true" id="run-key">Ctrl+Enter</kbd>
+              </button>
+            </div>
+          </section>
         </div>
-      </section>
 
-      <section class="card" aria-labelledby="out-h">
-        <h2 id="out-h">三、读出来的</h2>
-        <div id="empty" class="empty">挑一份文件、选一个问题，然后按「读」。</div>
-        <table id="book" class="book" hidden>
-          <caption class="sr-only">这份账的键与值，按 lbin 交回来的顺序</caption>
-          <thead>
-            <tr>
-              <th scope="col">键</th>
-              <th scope="col">值（按文件写的原样）</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-        <details id="rawbox" hidden>
-          <summary>原始 JSON（要贴给别人看时用这一份）</summary>
-          <pre id="raw"></pre>
-        </details>
-      </section>
+        <section id="output" class="card" aria-labelledby="out-h" tabindex="-1">
+          <h2 id="out-h" data-i18n="output">结果</h2>
+          <p id="state" class="state" role="status"></p>
+          <div id="empty" class="empty" data-i18n="output_empty">选择文件和查看项目后，按「读取」。</div>
+          <p id="failure" class="failure" role="alert"></p>
+          <table id="book" class="book" hidden>
+            <caption class="sr-only" data-i18n="output">结果</caption>
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="key">名称</th>
+                <th scope="col" data-i18n="value">文件中的值</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <details id="rawbox" hidden>
+            <summary data-i18n="raw">查看原始 JSON</summary>
+            <pre id="raw" tabindex="0"></pre>
+          </details>
+        </section>
+      </div>
 
       <footer class="foot">
-        <p>角色图标：Lyco © lilyco-42。软件许可与角色资产许可分别适用。</p>
-        <p>
-          读的是随包带出来的 <code>lbin</code>：同一批账在 CI 上与第二读者逐格对过，桌面端不再造一遍读者。
-        </p>
+        <p data-i18n="attribution">角色图标 © lilyco-42。软件与角色资产分别授权。</p>
       </footer>
     </main>
     <script src="./app.js" type="module"></script>

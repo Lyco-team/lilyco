@@ -116,7 +116,7 @@ pub fn render_element(el: &ElementSpec, state: &UiState) -> AnyElement {
         } => {
             let var = var_name.clone();
             let st = *state;
-            let mut inp = input().on_change(move |t: &str| {
+            let mut inp = input().label(label.clone()).on_change(move |t: &str| {
                 st.values.update(|m| {
                     m.insert(var.clone(), t.to_owned());
                 });
@@ -127,7 +127,7 @@ pub fn render_element(el: &ElementSpec, state: &UiState) -> AnyElement {
             if let Some(p) = placeholder {
                 inp = inp.placeholder(p.clone());
             }
-            field(label, inp.h(px(34.0)).w_full().into_element())
+            field(label, inp.h(px(40.0)).w_full().into_element())
         }
 
         ElementSpec::Number {
@@ -140,6 +140,7 @@ pub fn render_element(el: &ElementSpec, state: &UiState) -> AnyElement {
             let var = var_name.clone();
             let st = *state;
             let mut inp = input()
+                .label(label.clone())
                 .keyboard_type(KeyboardType::Decimal)
                 .on_change(move |t: &str| {
                     st.values.update(|m| {
@@ -158,7 +159,7 @@ pub fn render_element(el: &ElementSpec, state: &UiState) -> AnyElement {
             if !hint.is_empty() {
                 inp = inp.placeholder(hint);
             }
-            field(label, inp.h(px(34.0)).w_full().into_element())
+            field(label, inp.h(px(40.0)).w_full().into_element())
         }
 
         ElementSpec::Select {
@@ -173,13 +174,16 @@ pub fn render_element(el: &ElementSpec, state: &UiState) -> AnyElement {
                 .collect();
             let var = var_name.clone();
             let st = *state;
+            let trigger_label = signal(default.clone().unwrap_or_default());
             let mut sel = select()
                 .items(items)
+                .accessibility_label(SharedString::from(label.clone()))
                 .on_change(move |v: &Option<SharedString>| {
                     let chosen = v
                         .as_ref()
                         .map(|s| s.as_str().to_owned())
                         .unwrap_or_default();
+                    trigger_label.set(chosen.clone());
                     st.values.update(|m| {
                         m.insert(var.clone(), chosen);
                     });
@@ -187,14 +191,27 @@ pub fn render_element(el: &ElementSpec, state: &UiState) -> AnyElement {
             if let Some(d) = default {
                 sel = sel.default_value(SharedString::from(d.clone()));
             }
-            let trigger_label = default.clone().unwrap_or_else(|| "请选择".to_owned());
             sel = sel.trigger(
                 view()
                     .w_full()
-                    .h(px(34.0))
+                    .h(px(40.0))
                     .flex_row()
                     .items_center()
-                    .child(text(trigger_label)),
+                    .justify_between()
+                    .px_3()
+                    .rounded_md()
+                    .border(px(1.0))
+                    .border_color(move || theme().input)
+                    .bg(move || theme().background)
+                    .child(text(move || {
+                        let value = trigger_label.get();
+                        if value.is_empty() {
+                            "请选择".to_owned()
+                        } else {
+                            value
+                        }
+                    }))
+                    .child(text("⌄").text_color(move || theme().muted_foreground)),
             );
             field(label, sel.into_element())
         }
@@ -208,6 +225,7 @@ pub fn render_element(el: &ElementSpec, state: &UiState) -> AnyElement {
             let st = *state;
             checkbox()
                 .checked(default.unwrap_or(false))
+                .accessibility_label(SharedString::from(label.clone()))
                 .on_change(move |next: &bool| {
                     st.values.update(|m| {
                         m.insert(var.clone(), next.to_string());
@@ -226,6 +244,7 @@ pub fn render_element(el: &ElementSpec, state: &UiState) -> AnyElement {
             let var = var_name.clone();
             let st = *state;
             let mut ta = input()
+                .label(label.clone())
                 .multiline(true)
                 .scrollbar(false)
                 .h(px(*rows as f32 * 22.0))
@@ -296,8 +315,9 @@ pub fn render_element(el: &ElementSpec, state: &UiState) -> AnyElement {
                 )
                 .child(
                     input()
+                        .label("表达式")
                         .placeholder("输入表达式，如 1+2*3")
-                        .h(px(34.0))
+                        .h(px(40.0))
                         .w_full()
                         .on_change(move |t: &str| expr.set(t.to_owned())),
                 )

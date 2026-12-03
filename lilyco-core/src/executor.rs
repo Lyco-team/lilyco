@@ -7,6 +7,7 @@
 //!
 //! 各渲染端只负责把 [`Progress`] 事件渲染成自己的形态，不再关心执行细节。
 
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
@@ -46,7 +47,14 @@ pub fn spawn_with_actions(
     args: serde_json::Value,
     actions: Option<Receiver<UiAction>>,
 ) -> Task {
-    spawn_inner(handler, args, None, actions)
+    spawn_inner(
+        handler,
+        args,
+        SpawnOptions {
+            actions,
+            ..Default::default()
+        },
+    )
 }
 
 /// [`spawn`] 的宿主桥变体：给 handler 的 Context 附加反向能力（采样 / roots）
@@ -58,16 +66,45 @@ pub fn spawn_with(
     args: serde_json::Value,
     host: Option<Arc<dyn crate::context::HostBridge>>,
 ) -> Task {
-    spawn_inner(handler, args, host, None)
+    spawn_inner(
+        handler,
+        args,
+        SpawnOptions {
+            host,
+            ..Default::default()
+        },
+    )
 }
 
-fn spawn_inner(
+/// Start a task with a cancellation flag already owned by the caller.
+pub fn spawn_cancellable(
     handler: Handler,
     args: serde_json::Value,
+    cancel: Arc<AtomicBool>,
+) -> Task {
+    spawn_inner(
+        handler,
+        args,
+        SpawnOptions {
+            cancel,
+            ..Default::default()
+        },
+    )
+}
+
+#[derive(Default)]
+struct SpawnOptions {
     host: Option<Arc<dyn crate::context::HostBridge>>,
     actions: Option<Receiver<UiAction>>,
-) -> Task {
-    let cancel = Arc::new(AtomicBool::new(false));
+    cancel: Arc<AtomicBool>,
+}
+
+fn spawn_inner(handler: Handler, args: serde_json::Value, options: SpawnOptions) -> Task {
+    let SpawnOptions {
+        host,
+        actions,
+        cancel,
+    } = options;
     let (tx, rx) = channel();
     let mut ctx = Context::new(tx.clone(), cancel.clone(), OutputFormat::Human);
     if let Some(host) = host {
@@ -78,7 +115,15 @@ fn spawn_inner(
     }
 
     let handle = std::thread::spawn(move || {
-        let result = (handler)(&ctx, &args);
+        let result =
+            catch_unwind(AssertUnwindSafe(|| (handler)(&ctx, &args))).unwrap_or_else(|panic| {
+                let message = panic
+                    .downcast_ref::<&str>()
+                    .copied()
+                    .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+                    .unwrap_or("unknown panic");
+                Err(AppError::Runtime(format!("handler panicked: {message}")))
+            });
 
         // 若 handler 未上报终态事件，按返回值合成，维持"恒以 Done/Error 结尾"不变量
         if !ctx.has_terminal() {

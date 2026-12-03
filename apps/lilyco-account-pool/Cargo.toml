@@ -1,0 +1,43 @@
+[package]
+name = "lilyco-account-pool"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Lilyco multi-user BYO account private pool service"
+
+[workspace]
+
+[[bin]]
+name = "lilyco-account-pool"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.8"
+anyhow = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal"] }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+sha2 = "0.10"
+
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+hmac = "0.12"
+base64 = "0.22"
+aes-gcm = "0.10"
+
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = false
+codegen-units = 16
+panic = "abort"
+strip = "symbols"

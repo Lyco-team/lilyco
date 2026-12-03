@@ -13,6 +13,32 @@ pub struct ApiError {
 }
 
 impl ApiError {
+    pub(crate) fn json_rejection(error: axum::extract::rejection::JsonRejection) -> Response {
+        Self::respond(
+            error.status(),
+            "E_REQUEST_BODY",
+            error.body_text(),
+            "Provide valid JSON for this endpoint",
+        )
+    }
+    pub(crate) fn respond(
+        status: StatusCode,
+        code: &'static str,
+        message: impl Into<String>,
+        hint: &str,
+    ) -> Response {
+        (
+            status,
+            Json(Self {
+                ok: false,
+                code,
+                message: message.into(),
+                hint: hint.to_owned(),
+            }),
+        )
+            .into_response()
+    }
+
     pub fn not_found(cmd: &str) -> Response {
         (
             StatusCode::NOT_FOUND,

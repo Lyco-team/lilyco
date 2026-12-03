@@ -3,9 +3,15 @@
 
 use std::ffi::OsStr;
 
+use clap::builder::styling::{AnsiColor, Effects, Style, Styles};
 use clap::{Arg, ArgAction, Command};
 
 use lilyco_core::schema::{ArgKind, ArgSchema, CommandSchema};
+
+pub(crate) const HELP_STYLES: Styles = Styles::styled()
+    .header(AnsiColor::Cyan.on_default().effects(Effects::BOLD))
+    .usage(AnsiColor::Cyan.on_default().effects(Effects::BOLD))
+    .literal(Style::new().effects(Effects::BOLD));
 
 /// clap 4 的内部类型（Str / Id / OsStr）仅接受 `&'static str`，
 /// 不接受 `String`。用 Box::leak 将运行时字符串提升为 'static 是唯一方案。
@@ -17,6 +23,7 @@ pub(crate) fn leak_str(s: &str) -> &'static str {
 pub(crate) fn build_command(schema: &CommandSchema) -> Command {
     let mut cmd = Command::new(leak_str(&schema.name))
         .about(schema.about.clone())
+        .styles(HELP_STYLES)
         .disable_version_flag(true);
 
     for arg in &schema.args {
@@ -47,43 +54,55 @@ pub(crate) fn arg_to_clap(arg: &ArgSchema) -> Arg {
             a = a.action(ArgAction::SetTrue);
         }
         ArgKind::Text => {
-            a = a.value_parser(clap::value_parser!(String));
+            a = a
+                .value_name("TEXT")
+                .value_parser(clap::value_parser!(String));
         }
         ArgKind::Number { min, max } => {
             let min = *min;
             let max = *max;
-            a = a.value_parser(move |s: &str| -> Result<f64, String> {
-                let v: f64 = s.parse().map_err(|e| format!("invalid number: {e}"))?;
-                if let Some(lo) = min {
-                    if v < lo {
-                        return Err(format!("value must be >= {lo}, got {v}"));
+            a = a
+                .value_name("NUMBER")
+                .value_parser(move |s: &str| -> Result<f64, String> {
+                    let v: f64 = s.parse().map_err(|e| format!("invalid number: {e}"))?;
+                    if let Some(lo) = min {
+                        if v < lo {
+                            return Err(format!("value must be >= {lo}, got {v}"));
+                        }
                     }
-                }
-                if let Some(hi) = max {
-                    if v > hi {
-                        return Err(format!("value must be <= {hi}, got {v}"));
+                    if let Some(hi) = max {
+                        if v > hi {
+                            return Err(format!("value must be <= {hi}, got {v}"));
+                        }
                     }
-                }
-                Ok(v)
-            });
+                    Ok(v)
+                });
         }
         ArgKind::Enum { values } => {
             let pv: Vec<&'static str> = values.iter().map(|s| leak_str(s)).collect();
-            a = a.value_parser(clap::builder::PossibleValuesParser::new(pv));
+            a = a
+                .value_name("CHOICE")
+                .value_parser(clap::builder::PossibleValuesParser::new(pv));
         }
         ArgKind::Path { must_exist } => {
             let must_exist = *must_exist;
-            a = a.value_parser(move |s: &str| -> Result<std::path::PathBuf, String> {
-                let p = std::path::PathBuf::from(s);
-                if must_exist && !p.exists() {
-                    return Err(format!("path does not exist: {s}"));
-                }
-                Ok(p)
-            });
+            a = a.value_name("PATH").value_parser(
+                move |s: &str| -> Result<std::path::PathBuf, String> {
+                    let p = std::path::PathBuf::from(s);
+                    if must_exist && !p.exists() {
+                        return Err(format!("path does not exist: {s}"));
+                    }
+                    Ok(p)
+                },
+            );
         }
         ArgKind::List { item } => {
             let vp = arg_kind_to_value_parser(item);
-            a = a.num_args(1..).action(ArgAction::Append).value_parser(vp);
+            a = a
+                .value_name("VALUE")
+                .num_args(1..)
+                .action(ArgAction::Append)
+                .value_parser(vp);
         }
     }
 
@@ -131,6 +150,7 @@ pub(crate) fn arg_kind_to_value_parser(kind: &ArgKind) -> clap::builder::ValuePa
 }
 
 pub(crate) fn add_builtin_flags(cmd: Command) -> Command {
+    let cmd = cmd.next_help_heading("自动化");
     cmd.arg(
         Arg::new("schema")
             .long("schema")
@@ -173,16 +193,17 @@ pub(crate) fn add_builtin_flags(cmd: Command) -> Command {
             .action(ArgAction::SetTrue)
             .exclusive(true),
     )
+    .next_help_heading("输出与界面")
     .arg(
         Arg::new("json")
             .long("json")
-            .help("输出格式：单个 JSON")
+            .help("将最终结果作为 JSON 输出")
             .action(ArgAction::SetTrue),
     )
     .arg(
         Arg::new("json-stream")
             .long("json-stream")
-            .help("输出格式：JSON 流")
+            .help("逐行输出 JSON 进度事件与结果")
             .action(ArgAction::SetTrue),
     )
     .arg(
@@ -192,6 +213,7 @@ pub(crate) fn add_builtin_flags(cmd: Command) -> Command {
             .action(ArgAction::SetTrue)
             .exclusive(true),
     )
+    .next_help_heading(None)
 }
 
 pub(crate) fn is_builtin_flag(name: &str) -> bool {

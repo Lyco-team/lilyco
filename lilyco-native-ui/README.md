@@ -35,6 +35,8 @@ cargo test                         # 契约覆盖 + 计算器四则运算
 `tests/coverage.rs` 把 `COVERED` 与 `type_name()` 全量对账，并验证同一份 spec
 同时喂得动 React 与原生两个后端。
 
+原生工作区使用 NSH 的系统主题令牌呈现表单和状态区域。输入和选择控件带各自的无障碍名称，选择框显示当前选项并局部更新。
+
 ## 依赖面（这是「提速与稳定」的落点）
 
 `ldd` 无 `libwebkitgtk-6.0.so.4`、无 `libjavascriptcoregtk-6.0.so.1`、无 `not found`；

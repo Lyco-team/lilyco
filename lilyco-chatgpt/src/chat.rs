@@ -236,7 +236,9 @@ fn apply_model_and_effort(
                 }
             }
         }
-        Err(AppError::Runtime("点了模型按钮但下拉菜单没弹出来".to_string()))
+        Err(AppError::Runtime(
+            "点了模型按钮但下拉菜单没弹出来".to_string(),
+        ))
     };
 
     let mut menu = open_menu(client)?;
@@ -961,8 +963,7 @@ fn run_in_tab(
     // 走到这里说明这个浏览器已经登录了 chatgpt.com，后面的失败直接报出来，
     // 不要再回退去试别的未登录端口白等 45 秒。
     // 切换模型/推理强度也在发消息之前完成，失败不会花掉额度。
-    apply_model_and_effort(&mut client, opts.model, opts.effort, ctx)
-        .map_err(|e| (true, e))?;
+    apply_model_and_effort(&mut client, opts.model, opts.effort, ctx).map_err(|e| (true, e))?;
     // 凭证与「发之前的状态快照」都要在**发消息之前**备好：这时候失败还没花掉额度。
     let creds = refresh::ensure_fresh(auth::load().map_err(|e| (true, e))?);
     let api = Api::new(creds);
@@ -1000,8 +1001,8 @@ fn run_in_tab(
         (cid, 0)
     };
 
-    let polled = poll_reply(&api, &conversation_id, min_branch_len, ctx, on)
-        .map_err(|e| (true, e))?;
+    let polled =
+        poll_reply(&api, &conversation_id, min_branch_len, ctx, on).map_err(|e| (true, e))?;
     Ok(Done {
         conversation_id,
         text: polled.text,
@@ -1279,7 +1280,10 @@ mod tests {
             split_chat_model_hint("gpt-6-2-thinking"),
             (Some("gpt-6-2".into()), Some(2))
         );
-        assert_eq!(normalize_model_key("GPT-6.2"), normalize_model_key("gpt-6-2"));
+        assert_eq!(
+            normalize_model_key("GPT-6.2"),
+            normalize_model_key("gpt-6-2")
+        );
         assert_eq!(
             normalize_model_key("GPT-5.6 Sol | 将于 12月23日 下线"),
             normalize_model_key("gpt-5-6")

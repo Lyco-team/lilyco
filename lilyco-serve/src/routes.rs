@@ -1,19 +1,22 @@
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use axum::extract::rejection::JsonRejection;
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{header, HeaderMap, HeaderValue};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{Json, Router};
+use axum::{Extension, Json, Router};
 use lilyco_core::executor;
 use lilyco_core::progress::Progress;
 use lilyco_core::registry::{RegisteredCommand, Registry};
 use lilyco_core::safety::SafetyTier;
+use lilyco_core::CommandSchema;
 use serde::Serialize;
 use serde_json::{json, Value};
 use tower_http::cors::{AllowOrigin, Any, CorsLayer};
@@ -21,7 +24,8 @@ use tower_http::services::{ServeDir, ServeFile};
 
 use crate::config::ServeConfig;
 use crate::error::ApiError;
-use crate::openapi::{build_agent_card, build_llms_txt, build_openapi};
+use crate::jobs::{self, JobOptions, JobStore};
+use crate::openapi::{build_agent_card, build_llms_txt, build_openapi_for, OpenApiOptions};
 
 /// 轻量固定窗口限流器（零重依赖，Rule of 4: 3 fields）
 pub struct RateLimiter {
@@ -84,6 +88,33 @@ struct CommandOk {
 
 /// 构建无头 Axum REST + SSE + OpenAPI 3.1 路由（带 `/docs`、限流、Body 上限、CORS 与可选静态 SPA 目录）
 pub fn build_router(state: Arc<ServeState>) -> Router {
+    build_router_with(
+        state,
+        jobs::new_store(JobOptions::default()),
+        DirectCommands::default(),
+    )
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct DirectCommands {
+    pub enabled: bool,
+    pub strict: bool,
+}
+
+impl Default for DirectCommands {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            strict: false,
+        }
+    }
+}
+
+pub(crate) fn build_router_with(
+    state: Arc<ServeState>,
+    jobs: JobStore,
+    direct: DirectCommands,
+) -> Router {
     let cors = build_cors_layer(&state.config.security.cors_origins);
     let max_body = state.config.security.max_body_bytes;
     let static_dir = state.config.network.static_dir.clone();
@@ -94,9 +125,14 @@ pub fn build_router(state: Arc<ServeState>) -> Router {
         .route("/openapi.json", get(openapi_handler))
         .route("/llms.txt", get(llms_txt_handler))
         .route("/.well-known/agent.json", get(agent_card_handler))
-        .route("/api/v1/commands", get(list_commands_handler))
-        .route("/api/v1/{cmd}", post(invoke_command_handler))
-        .route("/api/v1/{cmd}/stream", post(stream_command_handler))
+        .route("/api/v1/commands", get(list_commands_handler));
+    if direct.enabled {
+        router = router
+            .route("/api/v1/{cmd}", post(invoke_command_handler))
+            .route("/api/v1/{cmd}/stream", post(stream_command_handler));
+    }
+    let mut router = jobs::attach(router, jobs)
+        .layer(Extension(direct))
         .layer(DefaultBodyLimit::max(max_body))
         .layer(cors)
         .with_state(state);
@@ -114,19 +150,19 @@ fn attach_static_spa(router: Router, dir: PathBuf) -> Router {
 }
 
 fn build_cors_layer(origins: &[String]) -> CorsLayer {
-    let base = CorsLayer::new().allow_methods(Any).allow_headers(Any);
+    let base = CorsLayer::new()
+        .allow_methods(Any)
+        .allow_headers(Any)
+        .expose_headers([header::LOCATION, header::CONTENT_DISPOSITION]);
     if origins.is_empty() {
         return base.allow_origin(Any);
     }
     let parsed: Vec<HeaderValue> = origins
         .iter()
         .filter_map(|o| HeaderValue::from_str(o.trim()).ok())
+        .filter(|origin| origin != "*")
         .collect();
-    if parsed.is_empty() {
-        base.allow_origin(Any)
-    } else {
-        base.allow_origin(AllowOrigin::list(parsed))
-    }
+    base.allow_origin(AllowOrigin::list(parsed))
 }
 
 async fn health_handler(State(state): State<Arc<ServeState>>) -> Json<Value> {
@@ -162,56 +198,73 @@ async fn docs_handler(State(state): State<Arc<ServeState>>) -> Html<String> {
     ))
 }
 
-async fn openapi_handler(State(state): State<Arc<ServeState>>) -> Json<Value> {
-    Json(build_openapi(
+async fn openapi_handler(
+    State(state): State<Arc<ServeState>>,
+    Extension(direct): Extension<DirectCommands>,
+) -> Json<Value> {
+    Json(build_openapi_for(
         &state.config.service_name,
         &state.config.version,
         &state.registry,
-        &state.output_schemas,
+        OpenApiOptions {
+            output_schemas: &state.output_schemas,
+            direct,
+            authenticated: state.config.security.auth_token.is_some(),
+        },
     ))
 }
 
-async fn llms_txt_handler(State(state): State<Arc<ServeState>>) -> Response {
+async fn llms_txt_handler(
+    State(state): State<Arc<ServeState>>,
+    Extension(direct): Extension<DirectCommands>,
+) -> Response {
     (
         [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
-        build_llms_txt(&state.config.service_name, &state.registry),
+        build_llms_txt(&state.config.service_name, &state.registry, direct.enabled),
     )
         .into_response()
 }
 
-async fn agent_card_handler(State(state): State<Arc<ServeState>>) -> Json<Value> {
+async fn agent_card_handler(
+    State(state): State<Arc<ServeState>>,
+    Extension(direct): Extension<DirectCommands>,
+) -> Json<Value> {
     Json(build_agent_card(
         &state.config.service_name,
         &state.config.version,
         &state.registry,
+        direct.enabled,
     ))
 }
 
-async fn list_commands_handler(State(state): State<Arc<ServeState>>) -> Json<Value> {
+async fn list_commands_handler(
+    State(state): State<Arc<ServeState>>,
+    Extension(direct): Extension<DirectCommands>,
+) -> Json<Value> {
     let commands: Vec<Value> = state
         .registry
         .visible()
         .map(|c| {
-            json!({
+            let mut command = json!({
                 "name": c.schema.name,
                 "about": c.schema.about,
                 "aliases": c.aliases,
                 "safety": format!("{:?}", c.schema.safety),
-                "endpoint": format!("/api/v1/{}", c.schema.name),
-                "stream_endpoint": format!("/api/v1/{}/stream", c.schema.name),
+                "job_endpoint": "/api/v1/managed/jobs",
                 "schema": c.schema.to_json_schema(),
-            })
+                "output_schema": state.output_schemas.get(&c.schema.name)
+            });
+            if direct.enabled {
+                command["endpoint"] = json!(format!("/api/v1/{}", c.schema.name));
+                command["stream_endpoint"] = json!(format!("/api/v1/{}/stream", c.schema.name));
+            }
+            command
         })
         .collect();
     Json(json!({ "ok": true, "commands": commands }))
 }
 
-fn preflight_command<'a>(
-    state: &'a ServeState,
-    headers: &HeaderMap,
-    cmd_name: &str,
-    args: &Value,
-) -> Result<&'a RegisteredCommand, Box<Response>> {
+pub(crate) fn check_access(state: &ServeState, headers: &HeaderMap) -> Result<(), Box<Response>> {
     if let Some(limiter) = &state.limiter {
         if !limiter.allow() {
             return Err(Box::new(ApiError::rate_limited(limiter.limit())));
@@ -224,6 +277,14 @@ fn preflight_command<'a>(
             )));
         }
     }
+    Ok(())
+}
+
+pub(crate) fn find_command<'a>(
+    state: &'a ServeState,
+    headers: &HeaderMap,
+    cmd_name: &str,
+) -> Result<&'a RegisteredCommand, Box<Response>> {
     let Some(cmd) = state.registry.get(cmd_name) else {
         return Err(Box::new(ApiError::not_found(cmd_name)));
     };
@@ -237,21 +298,60 @@ fn preflight_command<'a>(
     ) {
         return Err(Box::new(denied));
     }
-    if let Err(err) = cmd.schema.validate_args(args) {
+    Ok(cmd)
+}
+
+pub(crate) fn validate_arguments(
+    schema: &CommandSchema,
+    args: &Value,
+    strict: bool,
+) -> Result<(), Box<Response>> {
+    let Some(object) = args.as_object() else {
+        return Err(Box::new(ApiError::validation(
+            "Command arguments must be a JSON object".into(),
+        )));
+    };
+    if strict {
+        if let Some(unexpected) = object
+            .keys()
+            .find(|key| !schema.args.iter().any(|arg| &arg.name == *key))
+        {
+            return Err(Box::new(ApiError::validation(format!(
+                "Unknown command argument: {unexpected}"
+            ))));
+        }
+    }
+    if let Err(err) = schema.validate_args(args) {
         return Err(Box::new(ApiError::validation(err.to_string())));
     }
+    Ok(())
+}
+
+fn preflight_command<'a>(
+    request: &'a ServeState,
+    headers: &HeaderMap,
+    cmd_name: &str,
+    input: (&Value, bool),
+) -> Result<&'a RegisteredCommand, Box<Response>> {
+    check_access(request, headers)?;
+    let cmd = find_command(request, headers, cmd_name)?;
+    validate_arguments(&cmd.schema, input.0, input.1)?;
     Ok(cmd)
 }
 
 async fn invoke_command_handler(
     State(state): State<Arc<ServeState>>,
+    Extension(direct): Extension<DirectCommands>,
     headers: HeaderMap,
     Path(cmd_name): Path<String>,
-    body: Option<Json<Value>>,
+    body: Result<Option<Json<Value>>, JsonRejection>,
 ) -> Response {
     let started = Instant::now();
-    let args = body.map(|Json(v)| v).unwrap_or_else(|| json!({}));
-    let cmd = match preflight_command(&state, &headers, &cmd_name, &args) {
+    let args = match body {
+        Ok(body) => body.map_or_else(|| json!({}), |Json(value)| value),
+        Err(error) => return ApiError::json_rejection(error),
+    };
+    let cmd = match preflight_command(&state, &headers, &cmd_name, (&args, direct.strict)) {
         Ok(c) => c,
         Err(resp) => return *resp,
     };
@@ -303,12 +403,16 @@ async fn invoke_command_handler(
 /// SSE 流式执行端点：实时推送 `started / tick / log / telemetry / done / error` 事件
 async fn stream_command_handler(
     State(state): State<Arc<ServeState>>,
+    Extension(direct): Extension<DirectCommands>,
     headers: HeaderMap,
     Path(cmd_name): Path<String>,
-    body: Option<Json<Value>>,
+    body: Result<Option<Json<Value>>, JsonRejection>,
 ) -> Response {
-    let args = body.map(|Json(v)| v).unwrap_or_else(|| json!({}));
-    let cmd = match preflight_command(&state, &headers, &cmd_name, &args) {
+    let args = match body {
+        Ok(body) => body.map_or_else(|| json!({}), |Json(value)| value),
+        Err(error) => return ApiError::json_rejection(error),
+    };
+    let cmd = match preflight_command(&state, &headers, &cmd_name, (&args, direct.strict)) {
         Ok(c) => c,
         Err(resp) => return *resp,
     };
@@ -316,13 +420,13 @@ async fn stream_command_handler(
         return ApiError::runtime(format!("command `{cmd_name}` has no registered handler"));
     };
 
-    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(String, String)>();
+    let task = executor::spawn(handler, args);
+    let cancel = CancelOnDisconnect(Some(task.cancel.clone()));
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<Progress>(32);
     tokio::task::spawn_blocking(move || {
-        let task = executor::spawn(handler, args);
         for ev in task.rx {
-            let (ev_name, payload) = serialize_progress(&ev);
             let terminal = matches!(ev, Progress::Done { .. } | Progress::Error { .. });
-            if tx.send((ev_name.to_owned(), payload)).is_err() || terminal {
+            if tx.blocking_send(ev).is_err() || terminal {
                 break;
             }
         }
@@ -330,8 +434,14 @@ async fn stream_command_handler(
     });
 
     let stream = async_stream::stream! {
-        while let Some((event_name, data)) = rx.recv().await {
-            yield Ok::<Event, Infallible>(Event::default().event(event_name).data(data));
+        let mut cancel = cancel;
+        while let Some(progress) = rx.recv().await {
+            if matches!(progress, Progress::Done { .. } | Progress::Error { .. }) {
+                cancel.0 = None;
+            }
+            if let Ok(event) = Event::default().event(progress_event_name(&progress)).json_data(&progress) {
+                yield Ok::<Event, Infallible>(event);
+            }
         }
     };
 
@@ -340,8 +450,18 @@ async fn stream_command_handler(
         .into_response()
 }
 
-fn serialize_progress(ev: &Progress) -> (&'static str, String) {
-    let name = match ev {
+struct CancelOnDisconnect(Option<Arc<AtomicBool>>);
+
+impl Drop for CancelOnDisconnect {
+    fn drop(&mut self) {
+        if let Some(cancel) = &self.0 {
+            cancel.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+fn progress_event_name(ev: &Progress) -> &'static str {
+    match ev {
         Progress::Started { .. } => "started",
         Progress::Tick { .. } => "tick",
         Progress::Log { .. } => "log",
@@ -349,9 +469,7 @@ fn serialize_progress(ev: &Progress) -> (&'static str, String) {
         Progress::Done { .. } => "done",
         Progress::Error { .. } => "error",
         _ => "event",
-    };
-    let payload = serde_json::to_string(ev).unwrap_or_else(|_| "{}".into());
-    (name, payload)
+    }
 }
 
 fn enforce_safety(
@@ -377,17 +495,14 @@ fn enforce_safety(
             }
         }
         SafetyTier::Token => {
-            let ok = match configured_token {
-                Some(expected) => matches_bearer(headers, expected),
-                None => extract_bearer(headers).is_some(),
-            };
+            let ok = configured_token.is_some_and(|expected| matches_bearer(headers, expected));
             if ok {
                 None
             } else {
                 Some(ApiError::safety_denied(
                     "E_SAFETY_TOKEN",
                     "T2 command requires capability bearer token",
-                    "Send `Authorization: Bearer <token>` header",
+                    "Configure an authentication token and send it as a Bearer token",
                 ))
             }
         }

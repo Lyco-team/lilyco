@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'lilyco-vision/**'
+      - 'lilyco-vision-core/**'
       - 'lilyco-core/**'
       - 'lilyco-macros/**'
       - 'lilyco-mcp/**'
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - 'lilyco-vision/**'
+      - 'lilyco-vision-core/**'
       - '.github/workflows/lilyco-vision-tools.yml'
   workflow_dispatch:
 permissions:
@@ -32,7 +34,7 @@ jobs:
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
       - name: Run vision tests
-        run: cargo test -p lilyco-vision
+        run: cargo test -p lilyco-vision-core -p lilyco-vision
       - name: Build local vision MCP client
         run: cargo build --release -p lilyco-vision
       - name: Verify AI tool registry

@@ -241,7 +241,11 @@ export function ShopPage({ me, onRefreshMe, onNeedAuth }: ShopPageProps) {
                     仅限充值付费积分购买（不支持免费赠送积分）
                   </div>
                 )}
-                <Button
+                {p.code.startsWith("paodou_") ? (
+                  <a className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border text-sm font-medium hover:bg-accent" href="https://lain42.top/shop">
+                    <ShoppingBag className="h-4 w-4" aria-hidden="true" /> 前往主站购买
+                  </a>
+                ) : <Button
                   className="w-full"
                   variant={isProxy ? "emerald" : "default"}
                   disabled={busy === p.code}
@@ -249,7 +253,7 @@ export function ShopPage({ me, onRefreshMe, onNeedAuth }: ShopPageProps) {
                 >
                   <ShoppingBag className="h-4 w-4" />
                   {busy === p.code ? "处理中..." : "立即使用积分购买"}
-                </Button>
+                </Button>}
               </div>
             </Card>
           );

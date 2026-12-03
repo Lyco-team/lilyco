@@ -2,10 +2,13 @@
 
 use image::imageops::FilterType;
 use lilyco::prelude::*;
+use lilyco_vision_core::crop_rgba;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use crate::common::{default_output, load_rgba, parse_region, save_png};
+use crate::common::{crop_region, default_output, load_rgba, save_png};
+
+const DEFAULT_SCALE: u8 = 1;
 
 // ── 2. crop ────────────────────────────────────────────────
 
@@ -25,16 +28,19 @@ pub(crate) struct Crop {
     pub(crate) region: String,
 
     /// 放大倍率（1 不缩放）
-    #[arg(default = 1, range = 1..=8)]
-    pub(crate) scale: u8,
+    #[arg(default = DEFAULT_SCALE, range = 1..=8)]
+    pub(crate) scale: Option<u8>,
 
     /// 输出路径（默认：输入同目录 {stem}-crop.png）
     #[arg(about = "Output PNG path")]
-    pub(crate) out: Option<String>,
+    pub(crate) out: Option<PathBuf>,
 }
 
 /// 业务逻辑：解析区域 → 收敛到边界 → 裁剪 → （放大）→ 保存 PNG
 pub(crate) fn run_crop(app: &Crop, ctx: &Context) -> Result<serde_json::Value, AppError> {
+    if ctx.is_cancelled() {
+        return Err(AppError::Cancelled);
+    }
     let start = Instant::now();
     ctx.emit(Progress::Started {
         total: None,
@@ -42,17 +48,17 @@ pub(crate) fn run_crop(app: &Crop, ctx: &Context) -> Result<serde_json::Value, A
     });
 
     let img = load_rgba(&app.image)?;
-    let (w, h) = img.dimensions();
-    let b = parse_region(&app.region, w, h)?;
-    let (x1, y1, x2, y2) = (b[0], b[1], b[2], b[3]);
-    if app.scale == 0 {
+    let size = img.dimensions();
+    let region = crop_region(&app.region, size)?;
+    let scale = app.scale.unwrap_or(DEFAULT_SCALE);
+    if scale == 0 {
         return Err(AppError::InvalidArg("--scale must be >= 1".into()));
     }
-    let scale = app.scale;
 
-    let cw = x2 - x1;
-    let ch = y2 - y1;
-    let cropped = image::imageops::crop_imm(&img, x1, y1, cw, ch).to_image();
+    let (cw, ch) = region.size();
+    let mut cropped = image::RgbaImage::new(cw, ch);
+    crop_rgba(img.as_raw(), size, region, cropped.as_mut())
+        .map_err(|error| AppError::Runtime(format!("crop pixel buffer: {error:?}")))?;
     let final_img = if scale > 1 {
         image::imageops::resize(
             &cropped,
@@ -73,8 +79,10 @@ pub(crate) fn run_crop(app: &Crop, ctx: &Context) -> Result<serde_json::Value, A
     let out = app
         .out
         .clone()
-        .map(PathBuf::from)
         .unwrap_or_else(|| default_output(&app.image, &suffix));
+    if ctx.is_cancelled() {
+        return Err(AppError::Cancelled);
+    }
     save_png(&final_img, &out)?;
     let (ow, oh) = final_img.dimensions();
 

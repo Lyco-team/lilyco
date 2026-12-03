@@ -31,6 +31,18 @@ pub(super) async fn proxy_relay_sub(Path(rest): Path<String>, req: Request) -> R
     proxy_local_service(8090, &rest, req).await
 }
 
+/// lchatgpt 生图后端（服务器上本机 8790 的 lchatgpt serve）。
+/// 门户层已做 admin 鉴权；此处把客户端的 Authorization 替换为 serve 自身的 key。
+pub(super) async fn proxy_lchatgpt_generations(mut req: Request) -> Response {
+    let key = std::env::var("LCHATGPT_SERVE_API_KEY").unwrap_or_default();
+    if !key.is_empty() {
+        if let Ok(v) = axum::http::HeaderValue::from_str(&format!("Bearer {key}")) {
+            req.headers_mut().insert(axum::http::header::AUTHORIZATION, v);
+        }
+    }
+    proxy_local_service(8790, "v1/images/generations", req).await
+}
+
 async fn proxy_local_service(port: u16, rest: &str, req: Request) -> Response {
     let method = req.method().as_str().to_string();
     let query = req.uri().query().map(|q| format!("?{q}")).unwrap_or_default();

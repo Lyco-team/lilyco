@@ -16,6 +16,7 @@ import {
   Sparkles,
   User,
   Wallet,
+  WandSparkles,
   Wrench,
   X,
 } from "lucide-react";
@@ -61,6 +62,11 @@ const CampusServicePage = lazy(() =>
     default: m.CampusServicePage,
   }))
 );
+const MossStudioPage = lazy(() =>
+  import("./pages/MossStudioPage").then((m) => ({
+    default: m.MossStudioPage,
+  }))
+);
 
 interface NavItem {
   id: string;
@@ -78,6 +84,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "models", path: "/models", label: "AI 模型中转", icon: <Cpu className="h-4 w-4" /> },
   { id: "account-pool", path: "/account-pool", label: "我的账号池", icon: <Wallet className="h-4 w-4" /> },
   { id: "my-agent", path: "/my-agent", label: "我的 Agent", icon: <Sparkles className="h-4 w-4" /> },
+  { id: "moss", path: "/moss", label: "MOSS 绘梦", badge: "10 积分/张", icon: <WandSparkles className="h-4 w-4" /> },
   { id: "api-keys", path: "/api-keys", label: "API Key", icon: <KeyRound className="h-4 w-4" /> },
   { id: "account", path: "/account", label: "账户与工单", icon: <User className="h-4 w-4" /> },
   { id: "tool", path: "/tool", label: "开发者工具", icon: <Wrench className="h-4 w-4" /> },
@@ -374,6 +381,9 @@ export function App() {
                 onNeedAuth={() => navigate("account")}
                 onOpenApiKeys={() => navigate("api-keys")}
               />
+            )}
+            {tab === "moss" && (
+              <MossStudioPage me={me} onNeedAuth={() => navigate("account")} />
             )}
             {tab === "api-keys" && (
               <ApiKeysPage me={me} onNeedAuth={() => navigate("account")} />
