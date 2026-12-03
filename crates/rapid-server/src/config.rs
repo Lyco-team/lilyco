@@ -28,6 +28,16 @@ pub struct Http {
     pub address: SocketAddr,
     pub max_body_bytes: NonZeroUsize,
     pub max_in_flight: NonZeroUsize,
+    #[serde(default)]
+    pub docs_renderer: DocsRenderer,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DocsRenderer {
+    #[default]
+    SwaggerUi,
+    Scalar,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -188,6 +198,7 @@ mod tests {
         let config = Config::load(&path).expect("load JSON configuration");
         let _ = std::fs::remove_file(&path);
         assert_eq!(config.project.name, "json-demo");
+        assert_eq!(config.http.docs_renderer, DocsRenderer::SwaggerUi);
         assert_eq!(config.storage.engine, EngineKind::Postgres);
         assert_eq!(config.storage.connection.driver, Driver::Seaorm);
         assert_eq!(config.storage.connection.url_env, "DEMO_DATABASE_URL");
@@ -207,6 +218,7 @@ name = "toml-demo"
 address = "127.0.0.1:8421"
 max_body_bytes = 16384
 max_in_flight = 32
+docs_renderer = "scalar"
 
 [storage]
 path = "data/demo.sqlite3"
@@ -220,6 +232,7 @@ page_size = 40
         let config = Config::load(&path).expect("load TOML configuration");
         let _ = std::fs::remove_file(&path);
         assert_eq!(config.project.name, "toml-demo");
+        assert_eq!(config.http.docs_renderer, DocsRenderer::Scalar);
         assert_eq!(config.storage.engine, EngineKind::Sqlite);
         assert!(config.storage.path.is_absolute());
     }

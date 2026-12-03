@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API Reference</title>
+</head>
+<body>
+  <div id="api-reference"></div>
+  <script
+    src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.86.2/dist/browser/standalone.js"
+    integrity="sha384-YuOZ5jIbldSgSuttNfyeouw1g/AT8JOEM2ghjtTg9JAozxF7Ut4FOSqfQXp3LU33"
+    crossorigin="anonymous"></script>
+  <script>
+    Scalar.createApiReference('#api-reference', { url: '/openapi.json' })
+  </script>
+</body>
+</html>

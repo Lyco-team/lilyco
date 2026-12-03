@@ -17,12 +17,16 @@ use axum::{
     body::Bytes,
     extract::DefaultBodyLimit,
     http::{StatusCode, header},
+    response::Html,
     routing::get,
 };
 use rapid_core::Resource;
 use schemars::JsonSchema;
 
-use crate::{config::Config, store::Store};
+use crate::{
+    config::{Config, DocsRenderer},
+    store::Store,
+};
 
 mod routes;
 
@@ -116,12 +120,21 @@ impl Api {
             store,
             rules: config.resources,
         };
-        Ok(self
-            .router
-            .merge(
+        let docs = match config.http.docs_renderer {
+            DocsRenderer::SwaggerUi => Router::from(
                 utoipa_swagger_ui::SwaggerUi::new("/docs")
                     .config(utoipa_swagger_ui::Config::from("/openapi.json")),
-            )
+            ),
+            DocsRenderer::Scalar => {
+                let page = || async { Html(include_str!("scalar.html")) };
+                Router::new()
+                    .route("/docs", get(page))
+                    .route("/docs/", get(page))
+            }
+        };
+        Ok(self
+            .router
+            .merge(docs)
             .route("/healthz", get(|| async { StatusCode::NO_CONTENT }))
             .route("/readyz", get(routes::ready))
             .route(
