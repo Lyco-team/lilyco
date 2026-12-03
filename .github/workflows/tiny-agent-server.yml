@@ -2,6 +2,8 @@ name: tiny-agent server
 
 on:
   push:
+    branches: ['**']
+    tags-ignore: ['portable-vision-v*']
     paths:
       - "apps/tiny-agent-server/**"
       - "tiny_lilyco/**"
