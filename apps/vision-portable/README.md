@@ -39,3 +39,9 @@ bash apps/vision-portable/run_platform.sh mcu
 页面可用内置样本验证裁剪与保存，也可从设备选图验证文件选择器和 PNG 导出。MCU 测试要收到 `LILYCO MCU PASS` 并正常退出。
 
 桌面启动器的 `--check-bundle` 可以检查旁边的 `index.html`，便于在无窗口的本机或 Wine 会话里验证解包结果。
+
+## GitHub 发布
+
+`portable-vision-vX.Y.Z` 标签会触发 Vision Portable 工作流。它构建 Windows、Linux、Android、Web 和 Cortex-M4，运行 Rust、WASM 和 QEMU 测试，并核对各端包内的离线页面。产物附带 `SHA256SUMS.txt`。
+
+仓库同时设置 `VISION_HARMONY_SDK_URL` 和 `VISION_HARMONY_SDK_SHA256` 时，工作流也会构建 HAP 并发布 GitHub 预发行版。未配置 SDK 时，HAP 从同一标签在已装好 SDK 的宿主构建，经同样的包内容与校验和检查后加入 Release。APK 使用调试签名，HAP 为模拟器测试包。

@@ -2,6 +2,8 @@ name: tiny-agent gpui client
 
 on:
   push:
+    branches: ['**']
+    tags-ignore: ['portable-vision-v*']
     paths:
       - "apps/tiny-agent-gpui-client/**"
       - ".github/workflows/tiny-agent-gpui-client.yml"

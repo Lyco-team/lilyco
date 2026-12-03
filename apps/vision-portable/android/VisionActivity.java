@@ -1,6 +1,7 @@
 package org.lilyco.portablevision;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -8,6 +9,7 @@ import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -35,6 +37,16 @@ public final class VisionActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !APP_PAGE.equals(request.getUrl().toString());
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (!request.isForMainFrame() || isFinishing() || isDestroyed()) return;
+                new AlertDialog.Builder(VisionActivity.this)
+                    .setMessage("无法打开图片裁剪页面")
+                    .setPositiveButton("重试", (dialog, which) -> view.loadUrl(APP_PAGE))
+                    .setNegativeButton("关闭", (dialog, which) -> finish())
+                    .show();
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
