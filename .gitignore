@@ -26,3 +26,10 @@ site/dist/
 # Android WebView 模板构建产物与调试密钥
 lilyco-web2cli/android-template/build/
 *.keystore
+
+# 本地构建/定价备份产物
+apps/lain42-portal/web/tsconfig.tsbuildinfo
+apps/lain42-portal/web/dist-pool/
+apps/lain42-portal/data/*.bak-*
+apps/lain42-portal/src/*.bak-*
+docs/intro/
