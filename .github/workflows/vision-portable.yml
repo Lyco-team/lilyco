@@ -1,0 +1,110 @@
+name: Vision Portable
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/vision-portable.yml'
+      - 'apps/vision-portable/**'
+      - 'lilyco-vision-core/**'
+      - 'lilyco-vision/**'
+  push:
+    tags: ['vision-portable-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      HARMONY_SDK_URL: ${{ vars.VISION_HARMONY_SDK_URL }}
+      HARMONY_SDK_SHA256: ${{ vars.VISION_HARMONY_SDK_SHA256 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+          targets: wasm32-unknown-unknown, thumbv7em-none-eabi
+          components: rustfmt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Zig, Android SDK components, and ARM QEMU
+        shell: bash
+        run: |
+          zig_url=https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
+          curl --proto '=https' --retry 3 --fail --location --silent --show-error "$zig_url" -o "$RUNNER_TEMP/zig.tar.xz"
+          printf '%s  %s\n' 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a "$RUNNER_TEMP/zig.tar.xz" | sha256sum --check
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          printf '%s\n' "$RUNNER_TEMP/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
+          sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0'
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y qemu-system-arm
+      - name: Test the shared code and the existing Vision command
+        run: |
+          cargo fmt -p lilyco-vision-core -p lilyco-vision -- --check
+          cargo test --locked -p lilyco-vision-core -p lilyco-vision --no-default-features --features android
+      - name: Build and check the Windows, Linux, Android, and Web packages
+        shell: bash
+        run: |
+          app=apps/vision-portable
+          bash "$app/desktop/build.sh" linux
+          bash "$app/desktop/build.sh" windows
+          bash "$app/android/build.sh"
+          target/vision-portable/linux/lilyco-vision --check-bundle
+          node "$app/tests/wasm.mjs" target/vision-portable/index.html
+      - name: Run the Cortex-M4 firmware in QEMU
+        run: |
+          cargo build --locked --release --target thumbv7em-none-eabi \
+            --manifest-path apps/vision-portable/firmware/Cargo.toml \
+            --target-dir target/vision-portable/firmware
+          bash apps/vision-portable/run_platform.sh mcu
+      - name: Build HarmonyOS HAP when the official SDK archive is configured
+        if: env.HARMONY_SDK_URL != '' || env.HARMONY_SDK_SHA256 != ''
+        shell: bash
+        run: |
+          [[ "$HARMONY_SDK_URL" == https://* && "$HARMONY_SDK_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]
+          curl --proto '=https' --retry 3 --fail --location --silent --show-error "$HARMONY_SDK_URL" -o "$RUNNER_TEMP/harmony-sdk.zip"
+          printf '%s  %s\n' "$HARMONY_SDK_SHA256" "$RUNNER_TEMP/harmony-sdk.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/harmony-sdk.zip" -d "$RUNNER_TEMP/harmony-sdk"
+          hvigor=$(find "$RUNNER_TEMP/harmony-sdk" -path '*/bin/hvigorw' -print -quit)
+          test -f "$hvigor"
+          export VISION_HARMONY_TOOLS
+          VISION_HARMONY_TOOLS=$(dirname "$(dirname "$hvigor")")
+          bash apps/vision-portable/harmony/build.sh
+      - name: Stage packages and verify the shipped pages
+        shell: bash
+        run: bash apps/vision-portable/stage_release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vision-portable
+          path: target/vision-portable/release/
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/vision-portable-v') && vars.VISION_HARMONY_SDK_URL != '' && vars.VISION_HARMONY_SDK_SHA256 != ''
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vision-portable
+          path: release
+      - name: Publish the verified release
+        shell: bash
+        working-directory: release
+        run: |
+          [[ "$TAG" =~ ^vision-portable-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test -f lilyco-vision-harmony-unsigned.hap
+          sha256sum --check SHA256SUMS.txt
+          gh release create "$TAG" ./* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Lilyco Vision Portable ${TAG#vision-portable-}" --prerelease --latest=false --generate-notes

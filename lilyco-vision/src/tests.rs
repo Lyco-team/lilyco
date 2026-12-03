@@ -62,8 +62,8 @@ fn crop_clamps_and_saves_png() {
     let app = Crop {
         image: src,
         region: "50,50,120,90".into(),
-        scale: 1,
-        out: Some(out.clone()),
+        scale: None,
+        out: Some(PathBuf::from(&out)),
     };
     let r = run_crop(&app, &ctx()).unwrap();
     assert_eq!(r["width"], 14);
@@ -310,7 +310,7 @@ fn crop_scale_naming_and_content() {
     let app = Crop {
         image: src.clone(),
         region: "50,30,150,70".into(),
-        scale: 4,
+        scale: Some(4),
         out: None,
     };
     let r = run_crop(&app, &ctx()).unwrap();
@@ -333,8 +333,8 @@ fn crop_scale_naming_and_content() {
     let app2 = Crop {
         image: src.clone(),
         region: "50,30,150,70".into(),
-        scale: 2,
-        out: Some(custom.clone()),
+        scale: Some(2),
+        out: Some(PathBuf::from(&custom)),
     };
     let r2 = run_crop(&app2, &ctx()).unwrap();
     assert_eq!(r2["out"], custom);
@@ -347,7 +347,7 @@ fn crop_scale_naming_and_content() {
     let app3 = Crop {
         image: src,
         region: "50,30,150,70".into(),
-        scale: 0,
+        scale: Some(0),
         out: None,
     };
     assert!(run_crop(&app3, &ctx()).is_err());
@@ -358,7 +358,7 @@ fn crop_missing_file_is_error() {
     let app = Crop {
         image: PathBuf::from("C:/definitely/not/here.png"),
         region: "0,0,10,10".into(),
-        scale: 1,
+        scale: None,
         out: None,
     };
     assert!(run_crop(&app, &ctx()).is_err());

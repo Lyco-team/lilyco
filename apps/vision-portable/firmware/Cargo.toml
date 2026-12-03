@@ -1,0 +1,14 @@
+[package]
+name = "lilyco-vision-mcu"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+lilyco-vision-core = { path = "../../../lilyco-vision-core" }
+
+[profile.release]
+opt-level = "s"
+panic = "abort"

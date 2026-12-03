@@ -19,6 +19,7 @@ members = [
     "lilyco-files",
     "lilyco-binfmt",
     "lilyco-vision",
+    "lilyco-vision-core",
     "lilyco-spine",
     "lilyco-ultra-ui",
     "lilyco-ultra-ui-example",
