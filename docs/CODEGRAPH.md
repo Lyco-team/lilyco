@@ -86,7 +86,7 @@ Windows 包在 `tests/notices.py` 对 `packaging/webview2-sdk.json` 固定的官
 
 | crate | 版本 | 依赖 | 职责一句话 |
 |---|---|---|---|
-| `lilyco-core` | 0.3.0 | serde/thiserror | 领域模型 + 执行语义 + 校验，零 UI 依赖 |
+| `lilyco-core` | 0.3.2 | serde/thiserror | 领域模型 + 执行语义 + 校验，零 UI 依赖 |
 | `lilyco-no_std` | 0.1.1 | heapless（可选 cap-std/ureq/extism） | 无分配 Agent 核心；`std`/`llm-*`/`wasm-tools` 由 feature 门控 |
 | `rapid-core` | 0.1.0 | lilyco-no_std + serde | 类型化 API 核心（schema feature 提供 JSON Schema） |
 | `rapid-server` | 0.1.6 | rapid-core + axum + SQLite/可选 SQLx/Mongo/SeaORM | Axum 运行时、OpenAPI/Swagger UI、多存储驱动 |
@@ -94,9 +94,9 @@ Windows 包在 `tests/notices.py` 对 `packaging/webview2-sdk.json` 固定的官
 | `lilyco-macros` | 0.3.0 | syn/quote | `#[derive(App)]` / `#[derive(ValueEnum)]` 代码生成 |
 | `lilyco-cli` | 0.3.0 | core + clap | schema → clap 渲染 + 内置标志 + 输出格式化 |
 | `lilyco-tui` | 0.3.0 | core + ratatui | ratatui 表单状态机（单/多命令），不持有执行逻辑 |
-| `lilyco-gui` | 0.3.0 | core + axum/tokio | Web 控制台 + SSE 进度 + 回环安全中间件 |
-| `lilyco-mcp` | 0.3.0 | core（零额外依赖） | MCP 2024-11-05 stdio 服务器 + 进度通知 |
-| `lilyco` | 0.2.3 | 全部 | **唯一组合根**：后端自动选择 + 各形态入口 |
+| `lilyco-gui` | 0.3.2 | core + axum/tokio | Web 控制台 + SSE 进度 + 回环安全中间件 |
+| `lilyco-mcp` | 0.3.2 | core（零额外依赖） | MCP 2024-11-05 stdio 服务器 + 进度通知 |
+| `lilyco` | 0.3.2 | 全部，Rapid 可选 | **唯一组合根**：后端自动选择 + 各形态入口 |
 | `lilyco-dev` | 0.3.0 | facade | **元 CLI**（bin `lilyco`）：`new` 脚手架 / `build` / `run` / `doc` 能力表 —— 它自己就是四命令的 dogfooding 样板 |
 | `lilyco-vision` | 0.3.1 | facade + image + vtracer + tempfile | 原有八视觉工具；截图独立临时 profile，图片工坊通过 MCP 复用 |
 | `lilyco-web2cli` | 0.3.0 | facade + ureq + html5ever + tungstenite + base64 + url + regex + toml | **Web2CLI**：任意网页 / OpenAPI / HAR 自动发现并编译为 `Registry`（CLI / TUI / Web / MCP），内置分类资料库（`vault`）、多格式 Cookie 导入、CDP 多层 `iframe` 控制、多步向导与人类审核闸门（`review`/`wizard`）、成功模板沉淀（`recipe`） |
@@ -115,6 +115,7 @@ Android/Termux：`lilyco --no-default-features` 剩 CLI+MCP（crossterm/axum 被
 | `to_json_schema/openai/anthropic` | `lilyco-core/src/schema.rs:49,73,85` | AI tool 定义导出 |
 | `type Handler` | `lilyco-core/src/registry.rs:23` | `Arc<dyn Fn(&Context, &Value) -> Result<Value, AppError>>` |
 | `struct Registry` | `lilyco-core/src/registry.rs` | 多命令注册表；`register:148` `get(含别名):163` `visible:180` `from_json:194` `with_policy`（**必须在 `register` 之前调用**：门在注册时包住 handler） |
+| `JsonInput` / `Registry::register_json` | `crates/lilyco-core/src/registry.rs` | 结构化工具 Schema 与 CLI/网页 JSON 文本表示；授权策略检查结构化参数 |
 | `RegisteredCommand::from_app` | `lilyco-core/src/registry.rs:92` | App 类型 → 注册表条目（零样板入口） |
 | `spawn()` / `execute()` | `lilyco-core/src/executor.rs:35,92` | **唯一执行宿主**：后台线程 + 进度 channel |
 | `struct Task` | `lilyco-core/src/executor.rs:20` | `cancel` + `rx` + `handle` |
@@ -173,7 +174,7 @@ Android/Termux：`lilyco --no-default-features` 剩 CLI+MCP（crossterm/axum 被
 |---|---|---|
 | `handle_line()` | `server.rs:35` | 纯函数：一行请求 → 一行响应（通知返回 None） |
 | `handle_line_with_sink()` | `server.rs:44` | 流式版：进度通知逐行回调 |
-| `tools_call()` | `server.rs:238` | 先 `validate_args`（错误 → INVALID_PARAMS），带 `_meta.progressToken` 时 spawn 流式执行 → `notifications/progress` |
+| `tools_call()` | `server.rs` | 从注册表取得结构化参数契约，转换后走 `validate_args` 与 core 执行器；带 `_meta.progressToken` 时转发进度 |
 | `serve()` / `serve_stdio()` | `server.rs:101` / `server.rs:208` | 双向 JSON-RPC 分流：客户端请求→dispatch（tools/call 进 worker 线程），客户端响应→pending 表路由给等待中的 handler |
 | `protocol.rs` | `progress_notification():14`、`initialize_response():37` | JSON-RPC 报文装配与协议常量（线格式只在这一层） |
 | `McpBridge` | `bridge.rs:37` | HostBridge 实现：`sampling/createMessage` / `roots/list` 反向请求；`srv-N` 字符串 id 防冲突；initialize 探测客户端能力门控 |
@@ -195,6 +196,9 @@ Android/Termux：`lilyco --no-default-features` 剩 CLI+MCP（crossterm/axum 被
 | `build_multi_tui()` | 488 | 纯函数：注册表 →（选择页 TuiApp + 名字→handler 表）。与事件循环分离以便无 TTY 单测（隐藏命令过滤、空注册表报错） |
 | `into_registry_with_policy()` | 342 | 对已有注册表重建以换策略（**兜底**：只能替换，不能解开已包在 handler 上的旧门） |
 | `run_tui_event_loop()` | 515 | 单/多命令共享的 TUI 循环（非阻塞 drain + 可取消） |
+| `RapidApp` / `ConnectedRapid` | `crates/lilyco/src/rapid.rs` | `rapid` feature 显式启用。选择已注册的类型化端点供 CLI、GUI、MCP 调用，执行通过同一个 Rapid 路由和其中间件 |
+
+Rapid 接入后的 `/llms.txt` 和 Agent Card 由 `lilyco/src/rapid/discovery.rs` 从公开操作生成。GUI 仍从同一个注册表生成网页说明和 Agent Card。普通 `Api` 路由与生成的 CRUD 仍按 Rapid HTTP 契约运行。
 
 ## 5. 多命令语义对照（四端对齐）
 
@@ -260,6 +264,7 @@ cargo run -p lilyco-dev -- doc --project lilyco-letsgal              # 元 CLI�
 | TUI | `lilyco-tui/src/lib.rs` 底部 | 渲染、状态机、校验拦截、多命令选择页、路径 Tab 补全 |
 | GUI | `lilyco-gui/src/{security,state,render,run,files,util}.rs` 各自底部 | run_handler 400/200、pick_command、?cmd 导航、转义、base64、文件名净化、`/pick` 同闸；**取消链**：registry 跑起来会登记句柄且终态清掉、runner 模式 `/cancel` 必 404；**组件契约**：六种 ArgKind 各自出组件且 `data-component` 自报、`List` 的行控件跟着 item 类型、JS 里每个 `init*` 都在 `BOOT`、装配行在脚本末尾（TDZ）、内联 JS 过 `node --check`、页面无内联事件、每个 `data-*` 都有人读、拖拽区 id 对得上 JS 的拼法、`no-store`、单边区间也要写进提示、`app.css` 的颜色字面量全在 DESIGN.md §1 那张表里、资源体积守 DESIGN.md §9 的上限、reduced-motion 下进度与 loading 留了静态替代 |
 | MCP | `lilyco-mcp/src/tests.rs` | initialize/tools/进度通知/双向 serve/校验拒绝（26 例） |
+| Rapid 组合 | `crates/lilyco/tests/rapid_integration.rs` | Rapid 发现文档与 MCP Schema 一致、选中端点、URL 编码、同路由鉴权、写入策略与输入校验 |
 | 门面 | `lilyco/src/lib.rs` 底部 | 后端探测 |
 | 办公文件（同一个域） | `lilyco-binfmt/src/{zipread,xmlscan,cfb,props,rtf,word,biff,ppt,numfmt,odsheet,opack}.rs` 与 `{office_info,office_text,office_meta,office_doc,office_sheet,office_slide,office_package,office_objects}.rs` 底部 + `tests/fixtures/office/` | 解压必须过部件自报的 CRC-32；容器识别看部件名/流名不看后缀；OPC 关系按源部件目录解析、断头关系要报；`[Content_Types].xml` 的 Default 与 Override 两种声明都要认；CFB 链成环/越界就地截断并留话；MS-OPS 的属性集个数在偏移 24 不是 28、`VT_LPSTR` 按文件自报的 CodePage 解、VT_I2 按无符号读；RTF 控制字按词边界结束、`\*` 群整群跳过、`\uN` 按 `\ucN` 丢等价回退字符且 `\'hh` 只算一个；`.doc` piece 的压缩位（fc 除二 + cp1252）；BIFF8 的 SST 跨 CONTINUE 要重读 grbit、RK 的 bit0=除 100 / bit1=整数、BOUNDSHEET 可见性在 grbit 最低两位、格子的主人看 lbPlyPos（Workbook 流内字节偏移）而不是数 BOF 的次序；PowerPoint 97 记录树的表头是 recVer(+0)/recType(+2)/长度(+4)（三个已知原子落在 +2、整条流按此铺满才敢这么读）、容器只靠「正文能再铺成一条完整记录流」来判、TextCharsAtom 的高字节全零时才允许按 Windows-1252 低字节读；RTF 的 `\info` 要读到下一个非元数据目标为止（真件里 `\info{}` 只包住标题那一对 `\upr`）、`\upr` 只跳第一群（真值在 `\*\ud` 那边）、属性名按群整块交账、`\printim` 全零不能报成 0000-00-00；`--limit 0` 回退缺省而 `--max-bytes 0` 是不设上限（两种 0 不能混）；xlsx 的 `s=` 是 `xl/styles.xml` 的 `cellXfs` **下标**不是格式号（不绕这一层 41631 只是一个数）、自定义格式号从 164 起（openpyxl 把日期/百分比/货币全写成 164-168，内置表查不到）、格式串判类型要先剥引号字面量与转义和 `[...]` 段（反斜杠转义与引号包起来的字面量都不算格式标记，比如那个带「年/月/日」字面量的日期格式）、时间标记之后的 `m` 是分钟、换算看 `date1904`，而 1900 系统第 60 号是那个不存在的 1900-02-29：文件写着 60 就照 60 报、文本 `12/23/2013`（格式号 0）不许被猜成日期；`docProps/thumbnail.jpeg` 也声明成 image/jpeg，先认缩略图再认媒体，否则「有几张图」被一张预览图顶掉；OOXML 缺 `word/footnotes.xml` 就是 0 个脚注（只有遗留 `.doc` 真看不见，才给 null）；`office-text` 的 `index` 是「在这份列表里第几条」，正文与批注共用一条数，不能出现一条 9 夹在 7 与 10 之间、或两页各自从 0 数起；RTF 的 `\uc0` 说的是一个回退字符都不跳，那个 `?` 是正文；伪根 `#doc` 底下的纯空白永远不是内容（元素之间才用「带换行才丢」保住 `<w:t> </w:t>` 那个空格）。ODS 的格子内不写序列数（`office:date-value` 直接是 ISO 串，没有 1900/1904 基准要猜），位置靠 `table:number-columns-repeated` 累加（行尾那片空白一填就是 16381、行首也会重复 2 格，照字面数就成了一万六千格），覆盖格 `covered-table-cell` 单列一个数不当内容，表可不可见在它引的自动样式的 `table:display` 里，而 `calcext:value-type` 是 `office:value-type` 的实验区副本（按局部名乱抓会抓到它）；LibreOffice 在 `meta.xml` 自报的 `cell-count` 是第三方保证，两份读者都与它对账；`#doc` 的直接孩子是根元素：`root.child("body")` 永远找不到 `w:body`（它在 `w:document` 里一层），而计数走 `descendants` 又照样对 —— 于是假话只留在 notes 里，CI 跑完第三轮才露出来；ODF 文字的结构账在 `office:body > office:text`，脚注与尾注共用一个 `text:note`、靠 `note:class` 分家，批注是 `text:annotation`、图在 `draw:image` 的 `xlink:href`、标题层级在 `text:outline-level`，`meta:document-statistic` 是生产者自己写的段落/页/字数（拿来当第三方对账，而不是当自己的结论）；`office-text` 的页眉页脚那条分支是靠 `notes-hf.docx` 第一次走到真件的：python-docx 默认让第二节沿用第一节，必须 `is_linked_to_previous = False` 才会写出第二个 `header*.xml` —— 少了这一步，那条分支等于从来没被测过；ODP 的备注只认 `presentation:notes` 里 `presentation:class="notes"` 那个框，同级的 page-number 框里是样字 `<编号>`（整页 `descendants("p")` 一把抓就会把它读成正文），页名在 `draw:name`（`attr("name")` 取不到，得按局部名）、尺寸四跳 `draw:master-page-name` → styles.xml 的 `style:master-page` → `style:page-layout-name` → `style:page-layout-properties`，而 `presentation-page-layout-name` 只是名字（这份文件里一个版式定义都没有）；ODF 的批注是嵌在正文段里面的 `text:annotation`（作者/时间在 `meta:creator`、`meta:date` 这些**子元素**上，不是属性），整段 itertext 一把抓会把它接进正文，而 LibreOffice 自报的 paragraph-count 正是因为它把批注里那段也数了（10 = 9 正文 + 1 批注）；16 份 fixture 全由独立生产者写，期望值来自 `scripts/acceptance/office_reader.py`，CI 里 `office_probe.py` 与它逐字段对账 |
 | 域二进制 | `lilyco-binfmt/src/{main,read,entries,regions,symbols}.rs` 底部 | 注册表形状/全 T0/工具导出/参数拒绝；魔数判别（Java class ≠ 通用二进制）、tar 八位校验和、PNG 真算 CRC、ELF 头部只到 `e_ehsize`、Mach-O 端序与定长 16 字节节名、零填充节不画成数据 |

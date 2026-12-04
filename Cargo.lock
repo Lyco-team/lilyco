@@ -2401,8 +2401,9 @@ dependencies = [
 
 [[package]]
 name = "lilyco"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
+ "axum",
  "crossterm",
  "lilyco-cli",
  "lilyco-core",
@@ -2411,9 +2412,17 @@ dependencies = [
  "lilyco-mcp",
  "lilyco-tui",
  "lilyco-ultra-ui",
+ "percent-encoding",
+ "rapid-server",
  "ratatui",
+ "schemars 1.2.3",
+ "serde",
  "serde_json",
+ "serde_urlencoded",
+ "tempfile",
+ "thiserror 2.0.18",
  "tokio",
+ "tower",
 ]
 
 [[package]]
@@ -2427,7 +2436,7 @@ dependencies = [
 
 [[package]]
 name = "lilyco-core"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "schemars 0.8.22",
  "serde",
@@ -2458,7 +2467,7 @@ dependencies = [
 
 [[package]]
 name = "lilyco-gui"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "async-stream",
  "axum",
@@ -2488,7 +2497,7 @@ dependencies = [
 
 [[package]]
 name = "lilyco-mcp"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "lilyco-core",
  "serde_json",

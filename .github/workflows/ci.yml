@@ -48,6 +48,9 @@ jobs:
       - name: "Run tests (facade full features: tui + web + ultra)"
         run: cargo test -p lilyco --features full
 
+      - name: Run tests (Lilyco and Rapid composition)
+        run: cargo test -p lilyco --features rapid,web
+
       - name: Verify docs build
         run: cargo doc --workspace --no-deps
 
