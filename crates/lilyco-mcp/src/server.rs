@@ -324,7 +324,7 @@ impl McpServer {
                 serde_json::json!({
                     "name": cmd.name,
                     "description": description,
-                    "inputSchema": cmd.schema.to_json_schema(),
+                    "inputSchema": registry.tool_input_schema(cmd),
                 })
             })
             .collect();
@@ -378,7 +378,7 @@ impl McpServer {
             "name": cmd.name,
             "about": cmd.schema.about,
             "safety": cmd.schema.safety.tag(),
-            "inputSchema": cmd.schema.to_json_schema(),
+            "inputSchema": registry.tool_input_schema(cmd),
         }))
         .unwrap_or_default();
         Ok(serde_json::json!({
@@ -409,6 +409,13 @@ impl McpServer {
         let cmd = registry
             .get(name)
             .ok_or((ERROR_INVALID_PARAMS, format!("unknown tool: {name}")))?;
+
+        let args = match registry.json_input(&cmd.name) {
+            Some(input) => input
+                .encode_tool_args(&args)
+                .map_err(|error| (ERROR_INVALID_PARAMS, error.to_string()))?,
+            None => args,
+        };
 
         // Agent 直传参数没有 CLI clap 兜底 —— 先做 schema 校验
         // （CommandSchema::validate_args，三端唯一校验实现）

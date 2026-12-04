@@ -60,6 +60,9 @@ use std::io::IsTerminal;
 use lilyco_core::registry::Registry;
 use lilyco_core::App;
 
+#[cfg(feature = "rapid")]
+pub mod rapid;
+
 // TUI 后端专属导入（crossterm 不支持 Android，按 feature 门控）
 #[cfg(feature = "tui")]
 use lilyco_core::executor;
@@ -366,7 +369,11 @@ fn into_registry_with_policy(
             eprintln!("跳过无 handler 的命令 `{}`", command.name);
             continue;
         }
-        out.register(command.clone()).unwrap_or_else(|e| {
+        let registration = match registry.json_input(&command.name) {
+            Some(input) => out.register_json(command.clone(), input.clone()),
+            None => out.register(command.clone()),
+        };
+        registration.unwrap_or_else(|e| {
             eprintln!("重建注册表失败: {e}");
             std::process::exit(1);
         });
