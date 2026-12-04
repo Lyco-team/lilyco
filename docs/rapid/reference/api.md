@@ -90,7 +90,32 @@ GET /api/{collection}?after=2
 | `get_path(path, handler)` | 路径结构体 | `T` |
 | `post_json(path, handler)` | JSON 结构体 | `T` |
 
-处理函数返回 `Result<T, ApiError>`。输入输出类型需要 `Deserialize`/`Serialize` 与 `JsonSchema`；缺少 `JsonSchema` 时端点可运行但文档不完整。
+处理函数返回 `Result<T, ApiError>`。带输入的端点要求输入实现 `Deserialize` 和 `JsonSchema`，输出实现 `Serialize` 和 `JsonSchema`。
+
+## 接入 Lilyco 的网页与 MCP
+
+项目启用 `lilyco` 的 `rapid` feature 即可组合 Rapid。使用 `--gui` 时同时启用 `web`。
+`RapidApp::get`、`get_query`、`get_path` 和 `post_json` 接受一个 `Operation`，以操作 ID 和描述声明要公开的能力。
+这些方法只注册一次处理函数。HTTP、Lilyco CLI、网页和 MCP 都会调用同一个 Rapid 路由。由 `api_mut()` 注册的普通路由和资源仍可通过 HTTP 使用。
+
+在仓库根目录体验同一个 `greet` 操作。
+
+```sh
+cargo run -p lilyco --features rapid,web --example rapid_bridge -- --gui
+cargo run -p lilyco --features rapid,web --example rapid_bridge -- --mcp
+cargo run -p lilyco --features rapid,web --example rapid_bridge -- greet --input '{"name":"Lilyco"}'
+cargo run -p lilyco --features rapid,web --example rapid_bridge -- --http
+```
+
+MCP 的结构化调用参数形如 `{"input":{"name":"Lilyco"}}`。CLI 和网页表单的 `input` 字段接收同一数据的 JSON 文本。Rapid HTTP 服务在 `/llms.txt` 和 `/.well-known/agent.json` 列出公开操作与对应的 HTTP 路由。
+
+网页和终端使用 JSON 文本输入。MCP 的 `tools/list` 提供从 Rust 输入类型生成的 Schema，调用时传结构化参数，例如 `{"input":{"name":"Lilyco"}}`。`--gui` 和示例的 `--http` 都提供 `/llms.txt` 和 `/.well-known/agent.json`。直接 HTTP 调用的字段和路由可查 Rapid 的 `/openapi.json`。
+
+接入时，先在多线程 Tokio 运行时中调用 `RapidApp::connect`，并在应用运行期间保留该运行时。`ConnectedRapid::router` 提供可独立部署的 HTTP 路由，`register_commands` 将选中的操作接入 Lilyco 注册表。若需权限中间件，先用 `map_router` 装配，再获取 HTTP 路由和注册命令。进程内调用默认不附带凭证，应用可通过 `with_credentials` 显式提供可信凭证。
+
+`post_json` 注册的操作默认为 `Confirm`。在默认 MCP 策略下，工具可以被发现，执行会被拒绝。需要让 AI 写入时，应用应在注册前配置明确的 `SafetyPolicy`，用 `lilyco::serve_mcp(registry)` 启动已配置的注册表，并由 Rapid 路由继续检查业务权限。
+
+[完整示例](../../../crates/lilyco/examples/rapid_bridge.rs)
 
 ## 内容协商
 

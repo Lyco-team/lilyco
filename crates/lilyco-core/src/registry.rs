@@ -24,6 +24,55 @@ use crate::schema::CommandSchema;
 pub type Handler =
     Arc<dyn Fn(&Context, &serde_json::Value) -> Result<serde_json::Value, AppError> + Send + Sync>;
 
+/// A structured machine argument presented as JSON text by CLI and GUI forms.
+#[derive(Debug, Clone)]
+pub struct JsonInput {
+    argument: String,
+    schema: serde_json::Value,
+}
+
+impl JsonInput {
+    /// `schema` describes the complete object sent to the tool.
+    pub fn new(argument: impl Into<String>, schema: serde_json::Value) -> Self {
+        Self {
+            argument: argument.into(),
+            schema,
+        }
+    }
+
+    /// The full tool argument schema, including the named argument envelope.
+    pub fn tool_schema(&self) -> &serde_json::Value {
+        &self.schema
+    }
+
+    /// Convert structured tool arguments into the representation consumed by the handler.
+    pub fn encode_tool_args(
+        &self,
+        args: &serde_json::Value,
+    ) -> Result<serde_json::Value, AppError> {
+        let value = args
+            .as_object()
+            .filter(|object| object.len() == 1)
+            .and_then(|object| object.get(&self.argument))
+            .ok_or_else(|| {
+                AppError::InvalidArg(format!("Expected the single `{}` argument", self.argument))
+            })?;
+        Ok(serde_json::json!({ (&self.argument): serde_json::to_string(value)? }))
+    }
+
+    fn decode_form_args(&self, args: &serde_json::Value) -> Result<serde_json::Value, AppError> {
+        let encoded = args
+            .get(&self.argument)
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| {
+                AppError::InvalidArg(format!("Expected JSON text in `{}`", self.argument))
+            })?;
+        let value: serde_json::Value = serde_json::from_str(encoded)
+            .map_err(|error| AppError::InvalidArg(format!("Invalid JSON input: {error}")))?;
+        Ok(serde_json::json!({ (&self.argument): value }))
+    }
+}
+
 /// 注册表中的一条命令（schema + 可选处理器 + 元数据）
 ///
 /// `Debug` 手写：`dyn Fn` 不实现 `std::fmt::Debug`，handler 只显示占位符。
@@ -168,6 +217,7 @@ pub struct Registry {
     // 换成有序表后 help / schema 输出稳定，且顺序只由命令名决定、与注册先后无关。
     commands: BTreeMap<String, RegisteredCommand>,
     aliases: BTreeMap<String, String>,
+    json_inputs: BTreeMap<String, JsonInput>,
     policy: Arc<dyn SafetyPolicy>,
 }
 
@@ -176,6 +226,7 @@ impl Default for Registry {
         Self {
             commands: BTreeMap::new(),
             aliases: BTreeMap::new(),
+            json_inputs: BTreeMap::new(),
             policy: Arc::new(crate::safety::DenyElevated),
         }
     }
@@ -212,7 +263,37 @@ impl Registry {
     ///
     /// 安全门：`schema.safety` 高于 T0 且携带 handler 的命令，handler 在此
     /// 被包进策略检查——调用时先过门，拒绝即返回 [`AppError::Safety`]。
-    pub fn register(&mut self, mut cmd: RegisteredCommand) -> Result<(), RegistryError> {
+    pub fn register(&mut self, cmd: RegisteredCommand) -> Result<(), RegistryError> {
+        self.register_command(cmd, None)
+    }
+
+    /// Register a command whose human-facing JSON text argument has a structured tool contract.
+    pub fn register_json(
+        &mut self,
+        cmd: RegisteredCommand,
+        input: JsonInput,
+    ) -> Result<(), RegistryError> {
+        self.register_command(cmd, Some(input))
+    }
+
+    /// Structured input metadata for a canonical command name.
+    pub fn json_input(&self, command: &str) -> Option<&JsonInput> {
+        self.json_inputs.get(command)
+    }
+
+    /// Input schema advertised to structured tool callers.
+    pub fn tool_input_schema(&self, command: &RegisteredCommand) -> serde_json::Value {
+        match self.json_input(&command.name) {
+            Some(input) => input.tool_schema().clone(),
+            None => command.schema.to_json_schema(),
+        }
+    }
+
+    fn register_command(
+        &mut self,
+        mut cmd: RegisteredCommand,
+        input: Option<JsonInput>,
+    ) -> Result<(), RegistryError> {
         if cmd.name.is_empty() {
             return Err(RegistryError::EmptyName);
         }
@@ -224,11 +305,16 @@ impl Registry {
             if let Some(inner) = cmd.handler.take() {
                 let name = cmd.name.clone();
                 let policy = Arc::clone(&self.policy);
+                let input = input.clone();
                 cmd.handler = Some(Arc::new(move |ctx, args| {
+                    let structured = input
+                        .as_ref()
+                        .map(|input| input.decode_form_args(args))
+                        .transpose()?;
                     let req = GateRequest {
                         command: name.as_str(),
                         tier,
-                        args,
+                        args: structured.as_ref().unwrap_or(args),
                     };
                     match policy.check(req) {
                         GateDecision::Allow => inner(ctx, args),
@@ -239,6 +325,9 @@ impl Registry {
         }
         for alias in &cmd.aliases {
             self.aliases.insert(alias.clone(), cmd.name.clone());
+        }
+        if let Some(input) = input {
+            self.json_inputs.insert(cmd.name.clone(), input);
         }
         self.commands.insert(cmd.name.clone(), cmd);
         Ok(())

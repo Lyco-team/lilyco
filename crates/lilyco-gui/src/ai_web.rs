@@ -43,6 +43,13 @@ pub(crate) async fn llms_txt_handler(State(state): State<Arc<AppState>>) -> Resp
             let req = if a.required { "required" } else { "optional" };
             lines.push(format!("  - `--{}` ({req}): {}", a.name, a.about));
         }
+        if let Some(input) = state
+            .registry
+            .as_ref()
+            .and_then(|registry| registry.json_input(&s.name))
+        {
+            lines.push(format!("  - MCP input schema: {}", input.tool_schema()));
+        }
     }
 
     (
@@ -58,13 +65,21 @@ pub(crate) async fn agent_card_handler(State(state): State<Arc<AppState>>) -> Js
     let skills: Vec<Value> = schemas
         .iter()
         .map(|s| {
-            json!({
+            let mut skill = json!({
                 "id": s.name,
                 "name": s.name,
                 "description": s.about,
                 "safety": s.safety,
                 "inputSchema": s.to_json_schema(),
-            })
+            });
+            if let Some(input) = state
+                .registry
+                .as_ref()
+                .and_then(|registry| registry.json_input(&s.name))
+            {
+                skill["toolInputSchema"] = input.tool_schema().clone();
+            }
+            skill
         })
         .collect();
 
