@@ -73,8 +73,18 @@ export function DownloadsPage() {
     () => localStorage.getItem("lain42_mirror") || "tuna"
   );
   const [ghProxy, setGhProxy] = useState<string>(() => {
-    const saved = localStorage.getItem("lain42_ghproxy") || "ghfast.top";
-    return saved === "wget.la" ? "ghfast.top" : saved;
+    // 默认主通道 gh-proxy.org；历史上被上游拉黑 / 下线的代理（ghfast.top、wget.la 等）自动迁移。
+    const RETIRED = [
+      "ghfast.top",
+      "wget.la",
+      "ghproxy.cc",
+      "gh.llkk.cc",
+      "github.moeyy.xyz",
+      "gh.xxooo.cf",
+      "gh.api.99988866.xyz",
+    ];
+    const saved = localStorage.getItem("lain42_ghproxy") || "gh-proxy.org";
+    return RETIRED.includes(saved) ? "gh-proxy.org" : saved;
   });
   const [target, setTarget] = useState<string>(() => detectClientTarget());
   const [quarkModal, setQuarkModal] = useState<DownloadItem | null>(null);

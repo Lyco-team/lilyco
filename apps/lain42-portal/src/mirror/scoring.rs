@@ -243,10 +243,12 @@ pub(super) fn build_asset_mirrors(raw_dl: &str, primary_proxy: &'static str) -> 
         && (raw_dl.contains("/releases/download/") || raw_dl.contains("/archive/"));
     let mut links = Vec::new();
     if is_github_binary {
-        let backup_proxy = if primary_proxy == "gh-proxy.org" {
-            "ghfast.top"
-        } else {
+        // ghfast.top 已把大量 GitHub Release 拉黑（403 Forbidden by black list），
+        // 因此备用通道改为同源的 cdn.gh-proxy.org，永不回落到黑名单代理。
+        let backup_proxy = if primary_proxy == "cdn.gh-proxy.org" {
             "gh-proxy.org"
+        } else {
+            "cdn.gh-proxy.org"
         };
         links.push(MirrorLink {
             id: primary_proxy.to_string(),
@@ -314,11 +316,39 @@ pub(super) fn ext_sort_rank(ext: &str) -> u8 {
 }
 
 
+/// 允许的 GitHub Release 加速代理白名单（2026-12 实测全部对 clash-verge-rev / v2rayN 返回 206）。
+/// 顺序即优先级：gh-proxy.org 为主通道，cdn.gh-proxy.org 为备用。
+pub(super) const GH_PROXY_ALLOWED: &[&str] = &[
+    "gh-proxy.org",
+    "cdn.gh-proxy.org",
+    "ghps.cc",
+    "ghproxy.net",
+    "gh-proxy.com",
+    "hk.gh-proxy.com",
+];
+
+/// 默认主通道
+pub(super) const GH_PROXY_DEFAULT: &str = "gh-proxy.org";
+
+/// 历史遗留的失效代理：曾经是默认值，现已被上游拉黑或下线，一律强制迁移到主通道。
+/// （前端 DownloadsPage.tsx / ChsrcWebPanel.tsx 使用同一份清单，改动需同步。）
+#[allow(dead_code)]
+pub(super) const GH_PROXY_RETIRED: &[&str] = &[
+    "ghfast.top",
+    "wget.la",
+    "ghproxy.cc",
+    "gh.llkk.cc",
+    "github.moeyy.xyz",
+    "gh.xxooo.cf",
+    "gh.api.99988866.xyz",
+];
+
 pub(super) fn sanitize_ghproxy(raw: Option<&str>) -> &'static str {
-    match raw.unwrap_or("ghfast.top").trim() {
-        "gh-proxy.org" => "gh-proxy.org",
-        "cdn.gh-proxy.org" => "cdn.gh-proxy.org",
-        _ => "ghfast.top",
+    let Some(raw) = raw else { return GH_PROXY_DEFAULT };
+    let raw = raw.trim();
+    if let Some(hit) = GH_PROXY_ALLOWED.iter().find(|h| h.eq_ignore_ascii_case(raw)) {
+        return hit;
     }
+    GH_PROXY_DEFAULT
 }
 

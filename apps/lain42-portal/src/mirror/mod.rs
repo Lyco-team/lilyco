@@ -1,7 +1,7 @@
 //! 国内镜像源智能重定向与最新版本解析引擎（参考 RubyMetric/chsrc）。
 //!
 //! 零本站存储原则：所有安装包均直连国内官方开源镜像站（阿里云 / 清华 TUNA / 中科大 USTC /
-//! 北外 BFSU / 腾讯云 / 字节跳动 rsproxy / F-Droid 手机镜像 / ghfast）、夸克网盘或 Cloudflare Wrangler。
+//! 北外 BFSU / 腾讯云 / 字节跳动 rsproxy / F-Droid 手机镜像 / gh-proxy.org）、夸克网盘或 Cloudflare Wrangler。
 
 mod http;
 mod providers;
@@ -164,7 +164,7 @@ pub fn supported_mirrors_registry() -> Value {
             { "id": "tencent", "name": "腾讯云软件源", "scope": "桌面 / 云主机", "url": "https://mirrors.cloud.tencent.com/", "supports": ["Node.js", "Python", "Go", "PyPI", "Docker"] },
             { "id": "bytedance", "name": "字节跳动 / rsproxy", "scope": "Rust / 火山引擎", "url": "https://rsproxy.cn/", "supports": ["Rustup", "Cargo Crates", "Volcengine Mirrors"] },
             { "id": "fdroid", "name": "F-Droid 国内开源安卓商店镜像", "scope": "Android 手机端", "url": "https://mirrors.tuna.tsinghua.edu.cn/fdroid/repo", "supports": ["F-Droid", "Termux", "NewPipe", "LocalSend", "Android 开源 APK"] },
-            { "id": "ghfast", "name": "GitHub Release 国内加速代理", "scope": "全站 1000+ GitHub 项目", "url": "https://ghfast.top/", "supports": ["OBS Studio", "SnowShot", "Umi-OCR", "Clash Verge Rev", "10k+ 星 GitHub Releases"] },
+            { "id": "gh-proxy", "name": "GitHub Release 国内加速代理 (gh-proxy.org)", "scope": "全站 1000+ GitHub 项目", "url": "https://gh-proxy.org/", "supports": ["OBS Studio", "SnowShot", "Umi-OCR", "Clash Verge Rev", "10k+ 星 GitHub Releases"] },
             { "id": "quark", "name": "夸克网盘高速镜像（kuake cli）", "scope": "国内免代理满速", "url": "https://pan.quark.cn/", "supports": ["云枢自研全家桶", "Clash Verge Rev", "精选软件打包"] },
             { "id": "wrangler", "name": "Cloudflare Wrangler (dl.lilyco42.top)", "scope": "全球边缘 CDN 直链", "url": "https://dl.lilyco42.top/", "supports": ["Clash Verge Rev", "高频直链分发"] }
         ]
@@ -415,6 +415,7 @@ pub fn resolve_download_mirror(
 
     // 2.5 高校真高速 github-release 镜像（清华 TUNA / 南京大学 NJU / 北外 BFSU — 10~50 MB/s 不限速！）
     if mirror != "official"
+        && mirror != "gh-proxy"
         && mirror != "ghfast"
         && item.repo.contains('/')
         && !item.repo.starts_with("http")
@@ -438,7 +439,7 @@ pub fn resolve_download_mirror(
         }
     }
 
-    // 3. 通用 GitHub Release 实时最新版本解析 + OS/Arch 资产匹配 + ghfast 国内加速 Hook
+    // 3. 通用 GitHub Release 实时最新版本解析 + OS/Arch 资产匹配 + gh-proxy.org 国内加速 Hook
     let (version, asset_name, raw_dl) = if item.repo.contains('/') && !item.repo.starts_with("http") {
         resolve_github_latest(&item.repo, plat).unwrap_or_else(|| {
             (
@@ -582,13 +583,23 @@ mod tests {
     fn build_asset_mirrors_produces_multi_channel_links() {
         let links = build_asset_mirrors(
             "https://github.com/zed-industries/zed/releases/download/v1.30.2/Zed-x86_64.exe",
-            "ghfast.top",
+            "gh-proxy.org",
         );
         assert_eq!(links.len(), 3);
-        assert_eq!(links[0].id, "ghfast.top");
+        assert_eq!(links[0].id, "gh-proxy.org");
         assert!(links[0].recommended);
-        assert!(links[0].url.starts_with("https://ghfast.top/https://github.com/"));
-        assert_eq!(links[1].id, "gh-proxy.org");
+        assert!(links[0].url.starts_with("https://gh-proxy.org/https://github.com/"));
+        assert_eq!(links[1].id, "cdn.gh-proxy.org");
         assert_eq!(links[2].id, "official");
+    }
+
+    #[test]
+    fn retired_ghproxy_hosts_fall_back_to_primary() {
+        for retired in crate::mirror::scoring::GH_PROXY_RETIRED.iter().copied().chain(["", "  "]) {
+            assert_eq!(sanitize_ghproxy(Some(retired)), "gh-proxy.org", "retired={retired}");
+        }
+        assert_eq!(sanitize_ghproxy(None), "gh-proxy.org");
+        assert_eq!(sanitize_ghproxy(Some("cdn.gh-proxy.org")), "cdn.gh-proxy.org");
+        assert_eq!(sanitize_ghproxy(Some("GH-PROXY.ORG")), "gh-proxy.org");
     }
 }

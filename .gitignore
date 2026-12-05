@@ -31,5 +31,8 @@ lilyco-web2cli/android-template/build/
 apps/lain42-portal/web/tsconfig.tsbuildinfo
 apps/lain42-portal/web/dist-pool/
 apps/lain42-portal/data/*.bak-*
+apps/lain42-portal/data/*.db
+apps/lain42-portal/data/*.db-wal
+apps/lain42-portal/data/*.db-shm
 apps/lain42-portal/src/*.bak-*
 docs/intro/
