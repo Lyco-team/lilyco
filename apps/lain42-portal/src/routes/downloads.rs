@@ -148,12 +148,24 @@ pub(super) async fn go_download(
             .get("user-agent")
             .and_then(|v| v.to_str().ok())
             .unwrap_or("");
+        // 优先夸克网盘；否则走 GitHub 加速镜像（gh-proxy.org），最后才回落原始直链
         let (target, channel) = if !item.quark_url.is_empty() {
-            (item.quark_url, "quark")
-        } else if !item.github_download_url.is_empty() {
-            (item.github_download_url, "mirror")
+            (item.quark_url.clone(), "quark")
         } else {
-            (item.github_release_url, "mirror")
+            let item_for_mirror = item.clone();
+            let plat_for_mirror = plat.clone();
+            let accel = tokio::task::spawn_blocking(move || {
+                crate::mirror::resolve_download_mirror(&item_for_mirror, "auto", None, &plat_for_mirror)
+            })
+            .await
+            .ok()
+            .map(|r| r.target_url)
+            .filter(|u| !u.is_empty() && !u.contains("pan.quark.cn"));
+            match accel {
+                Some(u) => (u, "mirror"),
+                None if !item.github_download_url.is_empty() => (item.github_download_url.clone(), "mirror"),
+                None => (item.github_release_url.clone(), "mirror"),
+            }
         };
         let _ = st
             .db
