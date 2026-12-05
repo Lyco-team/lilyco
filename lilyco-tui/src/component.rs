@@ -334,6 +334,7 @@ pub fn measure(component: &Component, width: u16) -> u16 {
         return 0;
     }
     match component {
+        Component::OpenUi { .. } => 1,
         Component::Card {
             description,
             children,
@@ -890,6 +891,7 @@ pub fn render_with_theme(component: &Component, area: Rect, buf: &mut Buffer, th
         return;
     }
     match component {
+        Component::OpenUi { .. } => write_row(buf, area, 0, "OpenUI · Web", dim(theme)),
         Component::Card {
             title,
             description,

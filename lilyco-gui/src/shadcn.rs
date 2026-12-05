@@ -97,6 +97,13 @@ pub(crate) async fn javascript() -> impl IntoResponse {
     )
 }
 
+pub(crate) async fn openui_javascript() -> impl IntoResponse {
+    static_asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../assets/shadcn/openui.js"),
+    )
+}
+
 pub(crate) async fn stylesheet() -> impl IntoResponse {
     static_asset(
         "text/css; charset=utf-8",

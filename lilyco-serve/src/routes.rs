@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::convert::Infallible;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,7 +16,7 @@ use lilyco_core::executor;
 use lilyco_core::progress::Progress;
 use lilyco_core::registry::{RegisteredCommand, Registry};
 use lilyco_core::safety::SafetyTier;
-use lilyco_core::CommandSchema;
+use lilyco_core::{view::Component, CommandSchema};
 use serde::Serialize;
 use serde_json::{json, Value};
 use tower_http::cors::{AllowOrigin, Any, CorsLayer};
@@ -83,6 +83,8 @@ struct CommandOk {
     command: String,
     data: Value,
     telemetry: Vec<TelemetryPoint>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    views: BTreeMap<String, Component>,
     elapsed_ms: u64,
 }
 
@@ -378,6 +380,18 @@ async fn invoke_command_handler(
         })
         .collect();
 
+    let views = outcome
+        .events
+        .into_iter()
+        .filter_map(|event| match event {
+            Progress::View {
+                id,
+                component: component @ Component::OpenUi { .. },
+            } => Some((id, component)),
+            _ => None,
+        })
+        .collect();
+
     let elapsed_ms = started.elapsed().as_millis() as u64;
     match outcome.result {
         Ok(data) => {
@@ -387,6 +401,7 @@ async fn invoke_command_handler(
                 command: cmd.schema.name.clone(),
                 data,
                 telemetry,
+                views,
                 elapsed_ms,
             })
             .into_response()
@@ -400,7 +415,7 @@ async fn invoke_command_handler(
     }
 }
 
-/// SSE 流式执行端点：实时推送 `started / tick / log / telemetry / done / error` 事件
+/// SSE 流式执行端点：实时推送 `started / tick / log / telemetry / view / done / error` 事件
 async fn stream_command_handler(
     State(state): State<Arc<ServeState>>,
     Extension(direct): Extension<DirectCommands>,

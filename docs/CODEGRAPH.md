@@ -85,16 +85,16 @@ Windows 包在 `tests/notices.py` 对 `packaging/webview2-sdk.json` 固定的官
 
 | crate | 版本 | 依赖 | 职责一句话 |
 |---|---|---|---|
-| `lilyco-core` | 0.3.6 | serde/thiserror，`ui-schema` 可选 schemars | 领域模型、执行校验、UI 动作（`UiAction`）、图片语义组件与 Web 数据契约 |
+| `lilyco-core` | 0.3.7 | serde/thiserror，`ui-schema` 可选 schemars | 领域模型、执行校验、UI 动作（`UiAction`）、图片语义组件与 Web 数据契约 |
 | `lilyco-macros` | 0.3.1 | syn/quote | `#[derive(App)]` / `#[derive(ValueEnum)]` 代码生成，可嵌入应用语言包 |
 | `lilyco-cli` | 0.3.1 | core + clap | 参数类型、分组帮助、面向人员和程序的输出 |
-| `lilyco-tui` | 0.3.7 | core + ratatui + syntect（纯 Rust）；可选 `image` feature（ratatui-image 9 / image） | 表单状态机、语义视图渲染、聊天模板（会话/消息双焦点、选择、输入、确认、intent）、keymap/theme 外置、代码块语法高亮、图片图形/降级 |
-| `lilyco-gui` | 0.3.4 | core + axum/tokio + toml | 默认 shadcn/ui、双语资源、SSE 与 Agent 自描述 |
+| `lilyco-tui` | 0.3.8 | core + ratatui + syntect（纯 Rust）；可选 `image` feature（ratatui-image 9 / image） | 表单状态机、语义视图渲染、聊天模板（会话/消息双焦点、选择、输入、确认、intent）、keymap/theme 外置、代码块语法高亮、图片图形/降级 |
+| `lilyco-gui` | 0.3.5 | core + axum/tokio + toml | 默认 shadcn/ui、双语资源、SSE 与 Agent 自描述 |
 | `lilyco-mcp` | 0.3.0 | core（零额外依赖） | MCP 2024-11-05 stdio 服务器 + 进度通知 |
-| `lilyco-serve` | 0.2.2 | core + axum + tokio + schemars | 无头 OpenAPI、直接 REST/SSE、托管文件作业、续接与产物下载 |
+| `lilyco-serve` | 0.2.3 | core + axum + tokio + schemars | 无头 OpenAPI、直接 REST/SSE、托管文件作业、续接与产物下载 |
 | `lilyco-tauri` | 0.3.2 | Tauri + lbin sidecar | Office 原生选文件、拖放、双语界面和结果 |
 | `lilyco-native-ui` | 0.3.1 | 独立 workspace，NSH/GTK4 | `UiSpec` 原生渲染、表单焦点和选择状态 |
-| `lilyco` | 0.3.10 | 全部；TUI 图片可选 `tui-image` | **唯一组合根**：后端自动选择 + 各形态入口，`serve_openapi_with` 允许应用配置 HTTP 宿主 |
+| `lilyco` | 0.3.11 | 全部；TUI 图片可选 `tui-image` | **唯一组合根**：后端自动选择 + 各形态入口，`serve_openapi_with` 允许应用配置 HTTP 宿主 |
 | `lilyco-dev` | 0.3.0 | facade | **元 CLI**（bin `lilyco`）：`new` 脚手架 / `build` / `run` / `doc` 能力表 —— 它自己就是四命令的 dogfooding 样板 |
 | `lilyco-vision` | 0.3.3 | facade + vision-core + image + vtracer + tempfile | 截图使用独立临时 profile，图片工坊通过 MCP 复用。`lvision --serve` 提供托管裁剪 |
 | `lilyco-vision-core` | 0.1.0 | 无 | `no_std` 区域解析、边界裁切和 RGBA 像素复制，供 `lvision` 与便携裁剪应用共享 |
@@ -107,6 +107,10 @@ Android/Termux：`lilyco --no-default-features` 剩 CLI+MCP（crossterm/axum 被
 
 便携裁剪样本见 [apps/vision-portable](../apps/vision-portable/README.md)。`lilyco-vision-core/src/lib.rs` 提供 `Region::parse` 和 `crop_rgba`，桌面与移动页面通过 WASM 调用，Cortex-M4 固件直接链接同一个 crate。
 `lilyco-vision/src/crop.rs` 的 `Crop::scale` 在省略时回退到 1，MCP 与托管裁剪保留同样的倍率语义。
+
+### OpenUI in the HTTP interfaces
+
+`lilyco-core/src/view.rs:178` adds `Component::OpenUi`, an OpenUI Lang snapshot carried by the existing `Context::view` and `Progress::View`. `lilyco-gui/web/src/openui.tsx` renders the registered React components and forwards command selection to the existing form. `lilyco-serve/src/routes.rs` returns the latest OpenUI view for each slot in JSON and sends every update on SSE. All execution still uses the registered handler and Core's checks.
 
 ## 2. lilyco-core（领域核心）
 

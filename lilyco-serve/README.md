@@ -24,6 +24,15 @@ LILYCO_PORT=4810 my-tool --serve
 npx openapi-typescript http://127.0.0.1:4810/openapi.json -o src/api.d.ts
 ```
 
+## OpenUI
+
+`--serve` 和 `--gui` 共用 `Component::OpenUi`。SSE 的 `view` 事件包含 `id` 和 `component`，同步 JSON 在可选的 `views` 对象里返回每个槽位的最后一个 OpenUI 视图。OpenUI 组件有 `kind: "open_ui"`、`source` 和 `streaming`。命令校验、授权和执行走原有路径。
+
+```sh
+LILYCO_PORT=4810 cargo run -p lilyco --features web,serve --example openui -- --serve
+curl -H 'Content-Type: application/json' -d '{"name":"Lilyco"}'   http://127.0.0.1:4810/api/v1/report
+```
+
 ## 托管文件与后台任务
 
 | 方法 | 路径 | 用法 |
