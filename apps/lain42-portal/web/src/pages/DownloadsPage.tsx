@@ -220,6 +220,8 @@ export function DownloadsPage() {
             ghProxy
           )}&os=${encodeURIComponent(os)}&arch=${encodeURIComponent(arch)}`;
           const hasQuark = Boolean(it.quark_url && it.quark_url.trim());
+          // cta_type="quark"：官方 GitHub 源已不可用（私有库/上游删除），只保留夸克网盘通道
+          const quarkOnly = hasQuark && it.cta_type === "quark";
           return (
             <Card key={it.slug} className="flex flex-col justify-between p-4">
               <div>
@@ -273,14 +275,20 @@ export function DownloadsPage() {
                       </button>
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground px-0.5">
-                      <a
-                        href={mirrorHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="hover:text-foreground underline-offset-2 hover:underline"
-                      >
-                        按当前系统直链下载 ({os}:{arch})
-                      </a>
+                      {quarkOnly ? (
+                        <span className="text-muted-foreground/80">
+                          官方源已下架 · 仅提供夸克网盘
+                        </span>
+                      ) : (
+                        <a
+                          href={mirrorHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="hover:text-foreground underline-offset-2 hover:underline"
+                        >
+                          按当前系统直链下载 ({os}:{arch})
+                        </a>
+                      )}
                       <a
                         href={`/downloads/${it.slug}`}
                         className="inline-flex items-center gap-0.5 hover:text-foreground"

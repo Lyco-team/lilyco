@@ -35,6 +35,7 @@
           夸克网盘高速下载（免密码）
         </a>
         {% endif %}
+        {% if item.cta_type != "quark" %}
         <a class="btn" href="{{ item.github_release_url }}" target="_blank" rel="noopener">
           GitHub 官方 Release
         </a>
@@ -42,6 +43,9 @@
         <a class="btn" href="{{ item.github_download_url }}" target="_blank" rel="noopener">
           GitHub 原始安装包
         </a>
+        {% endif %}
+        {% else %}
+        <span class="muted" style="font-size:13px;">官方 GitHub 源已不可用，请使用上方夸克网盘下载。</span>
         {% endif %}
       </div>
     </section>

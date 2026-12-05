@@ -240,6 +240,13 @@ pub fn resolve_release_assets(
         }
     }
 
+    // 官方源不可用（私有/已删仓库）的条目：不下发任何 GitHub 镜像通道，仅保留夸克网盘
+    if item.cta_type == "quark" {
+        for a in assets.iter_mut() {
+            a.mirrors.clear();
+        }
+    }
+
     assets.sort_by(|a, b| {
         a.is_auxiliary
             .cmp(&b.is_auxiliary)
@@ -279,6 +286,23 @@ pub fn resolve_download_mirror(
 ) -> MirrorResolution {
     let mirror = if mirror_raw.is_empty() { "auto" } else { mirror_raw };
     let slug = item.slug.as_str();
+
+    // 0. 官方源不可用（私有仓库 / 上游已删除）→ 目录标记 cta_type="quark"，直接走夸克网盘
+    if item.cta_type == "quark" && !item.quark_url.is_empty() {
+        return MirrorResolution {
+            slug: item.slug.clone(),
+            mirror: "quark".to_string(),
+            mirror_label: "夸克网盘（官方 GitHub 源不可用，已自动切换）".to_string(),
+            os: plat.os.clone(),
+            arch: plat.arch.clone(),
+            version: item.version.clone(),
+            asset_name: item.asset_name.clone(),
+            target_url: item.quark_url.clone(),
+            official_url: item.github_download_url.clone(),
+            quark_url: item.quark_url.clone(),
+            chsrc_cmd: String::new(),
+        };
+    }
 
     // 1. 特殊官方运行环境 Hook（Node.js / Rust / Go / Python / Git / F-Droid）
     if slug == "nodejs" || slug == "nodejs-v24" || slug == "nodejs-lts" {

@@ -45,6 +45,7 @@ export interface DownloadItem {
   asset_name: string;
   asset_size_bytes?: number;
   quark_url: string;
+  cta_type?: string;
   github_release_url: string;
   github_download_url?: string;
   download_count: number;

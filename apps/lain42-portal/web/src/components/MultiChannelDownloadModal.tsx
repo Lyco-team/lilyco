@@ -194,6 +194,8 @@ export function MultiChannelDownloadModal({
   );
 
   const hasQuark = Boolean((data?.quark_url || item.quark_url || "").trim());
+  // cta_type="quark"：官方 GitHub 源不可用，只展示夸克网盘通道
+  const quarkOnly = hasQuark && item.cta_type === "quark";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
@@ -282,14 +284,16 @@ export function MultiChannelDownloadModal({
                     查看全部 {allAssets.length} 个文件
                   </Button>
                 )}
-                <a
-                  href={data?.release_url || item.github_release_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-8 items-center gap-1 rounded-md border border-input px-3 text-xs font-medium hover:bg-accent"
-                >
-                  打开 GitHub Releases <ExternalLink className="h-3 w-3" />
-                </a>
+                {!quarkOnly && (
+                  <a
+                    href={data?.release_url || item.github_release_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-input px-3 text-xs font-medium hover:bg-accent"
+                  >
+                    打开 GitHub Releases <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
               </div>
             </div>
           ) : (
@@ -375,14 +379,16 @@ export function MultiChannelDownloadModal({
                 夸克网盘打包下载（免密）
               </a>
             )}
-            <a
-              href={data?.release_url || item.github_release_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-8 items-center gap-1 rounded-md border border-input px-2.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
-            >
-              GitHub Release 原页 <ExternalLink className="h-3 w-3" />
-            </a>
+            {!quarkOnly && (
+              <a
+                href={data?.release_url || item.github_release_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-input px-2.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
+                GitHub Release 原页 <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
           </div>
           <Button size="sm" variant="ghost" onClick={onClose}>
             关闭
