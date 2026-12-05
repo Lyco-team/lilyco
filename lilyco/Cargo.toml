@@ -44,3 +44,15 @@ serve = ["dep:lilyco-serve", "dep:tokio"]
 # Ultra UI：JSON → React 生成器 playground（--ultra）
 # run_ultra 自建 tokio runtime，所以单开 ultra 也必须带 dep:tokio
 ultra = ["dep:lilyco-ultra-ui", "dep:tokio"]
+
+[[example]]
+name = "hello_serve"
+required-features = ["serve"]
+
+[[example]]
+name = "ai_agent_tool"
+required-features = ["serve"]
+
+[[example]]
+name = "ops_gateway"
+required-features = ["serve"]
