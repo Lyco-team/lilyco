@@ -3745,7 +3745,7 @@ dependencies = [
 
 [[package]]
 name = "lilyco"
-version = "0.3.10"
+version = "0.3.11"
 dependencies = [
  "crossterm",
  "lilyco-cli",
@@ -3832,7 +3832,7 @@ dependencies = [
 
 [[package]]
 name = "lilyco-core"
-version = "0.3.6"
+version = "0.3.7"
 dependencies = [
  "schemars 0.8.22",
  "serde",
@@ -3934,7 +3934,7 @@ dependencies = [
 
 [[package]]
 name = "lilyco-gui"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "async-stream",
  "axum",
@@ -4047,7 +4047,7 @@ dependencies = [
 
 [[package]]
 name = "lilyco-serve"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "async-stream",
  "axum",
@@ -4100,7 +4100,7 @@ dependencies = [
 
 [[package]]
 name = "lilyco-tui"
-version = "0.3.7"
+version = "0.3.8"
 dependencies = [
  "crossterm",
  "image",

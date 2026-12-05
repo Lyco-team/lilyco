@@ -166,6 +166,7 @@ impl GuiRenderer {
             .route("/classic", get(index))
             .route("/ui/catalog", get(shadcn::catalog))
             .route("/ui/gui.js", get(shadcn::javascript))
+            .route("/ui/openui.js", get(shadcn::openui_javascript))
             .route("/ui/gui.css", get(shadcn::stylesheet))
             .route("/ui/notices.txt", get(shadcn::notices))
             .route("/themes", get(themes_handler))

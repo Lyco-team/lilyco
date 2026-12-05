@@ -1,4 +1,4 @@
-import { Fragment, useId, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useId, useState, type ReactNode } from "react";
 import type { Component } from "./contract";
 import { useText } from "./i18n";
 import { DataTable, ChartView } from "./views-data";
@@ -23,6 +23,8 @@ import { Toggle } from "@/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 
+const GeneratedView = lazy(() => import("./openui"));
+
 export type Actions = {
   canSelect: (command: string) => boolean;
   select: (command: string) => void;
@@ -35,6 +37,9 @@ export function ViewNode({component, actions}: {component: Component; actions: A
     <ViewNode key={index} component={item} actions={actions} />)}</div>;
   if (!component || typeof component !== "object" || typeof component.kind !== "string") return null;
   switch (component.kind) {
+    case "open_ui": return <Suspense fallback={<Skeleton className="h-16" />}>
+      <GeneratedView source={component.source} streaming={component.streaming ?? false} actions={actions} />
+    </Suspense>;
     case "card": return <Card size="sm">{(component.title || component.description) && <CardHeader>
       {component.title && <CardTitle>{component.title}</CardTitle>}{component.description && <CardDescription>{component.description}</CardDescription>}
     </CardHeader>}<CardContent>{render(component.children)}</CardContent></Card>;

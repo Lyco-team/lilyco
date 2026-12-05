@@ -19,6 +19,14 @@ The command form and live output sit side by side on wide screens and stack with
 - Semantic output forms retain local input state. Command actions in rendered views select a visible command so a user can fill its arguments and confirm execution. Output pagination displays the page metadata supplied by the command. Action fields for server-side output-widget interactions can be added to the protocol when a command needs them.
 - The browser owns component props, visual variants, layout, tokens, focus, and translations. shadcn component source is tracked with `components.json` and `registry-lock.json`. Updating a frontend component uses this adapter and its tests. A change to a command's accepted data goes through the Rust definitions.
 
+## OpenUI
+
+Use `ctx.view(id, Component::OpenUi { source, streaming })` to publish an OpenUI Lang 1.0 document. Send the complete text each time under the same slot ID. Set `streaming` to true for partial model output and false on the final update. The embedded renderer recognizes `Stack(items)`, `ResultCard(title, content)`, `Text(text)`, and `CommandButton(label, command)`. `CommandButton` selects a visible command's existing form and leaves submission to the user. Keep the ordinary command result in `Progress::Done` for CLI, MCP and other clients.
+
+```sh
+cargo run -p lilyco --features web,serve --example openui -- --gui
+```
+
 ## Build
 
 Run these commands from the repository root with Rust, Node.js 22.12+, and pnpm 12.
