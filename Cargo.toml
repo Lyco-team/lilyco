@@ -13,6 +13,7 @@ members = [
     "crates/rapid-core",
     "crates/rapid-server",
     "crates/lilyco-rapid",
+    "crates/lilyco-game",
     "crates/lilyco-no_std",
 ]
 resolver = "2"
