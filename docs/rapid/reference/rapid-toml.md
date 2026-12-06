@@ -20,6 +20,7 @@ name = "Lilyco Rapid"
 address = "127.0.0.1:8421"
 max_body_bytes = 16384
 max_in_flight = 32
+docs_renderer = "swagger_ui"
 ```
 
 | 字段 | 默认 | 作用 |
@@ -27,6 +28,9 @@ max_in_flight = 32
 | `address` | `127.0.0.1:8421` | API 监听地址 |
 | `max_body_bytes` | `16384` | 请求体硬上限，超限返回 413 |
 | `max_in_flight` | `32` | 并发请求上限 |
+| `docs_renderer` | `swagger_ui` | `/docs` 使用的交互文档界面，可选 `swagger_ui` 或 `scalar` |
+
+设置 `docs_renderer = "scalar"` 后重启服务即可切换。Scalar 从 jsDelivr 加载固定版本，浏览器需能访问该 CDN。Swagger UI 的资源随服务打包，可离线使用。
 
 `address` 绑定 `0.0.0.0` 前先确认入口已有 HTTPS 与鉴权。
 

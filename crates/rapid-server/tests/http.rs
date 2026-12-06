@@ -6,7 +6,10 @@ use axum::{
     http::{Method, Request, StatusCode, header},
     response::Response,
 };
-use rapid_server::{Api, ApiError, config::Config};
+use rapid_server::{
+    Api, ApiError,
+    config::{Config, DocsRenderer},
+};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -54,8 +57,7 @@ async fn greet(input: Greeting) -> Result<Reply, ApiError> {
 fn router(config: &Config) -> Router {
     let mut api = Api::new();
     api.register::<Task>().unwrap();
-    api.get_query("/api/hello", move |input| greet(input))
-        .unwrap();
+    api.get_query("/api/hello", greet).unwrap();
     api.router(config).unwrap()
 }
 
@@ -75,6 +77,44 @@ async fn as_json(response: Response, status: StatusCode) -> Value {
     assert_eq!(response.status(), status);
     let bytes = to_bytes(response.into_body(), 256 * 1024).await.unwrap();
     serde_json::from_slice(&bytes).unwrap()
+}
+
+#[tokio::test]
+async fn scalar_and_swagger_use_the_same_openapi_document() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut config = settings(&directory);
+    let swagger = router(&config);
+    config.http.docs_renderer = DocsRenderer::Scalar;
+    let scalar = router(&config);
+
+    for path in ["/docs", "/docs/"] {
+        let response = request(&scalar, Method::GET, path, None).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(
+            response.headers()[header::CONTENT_TYPE]
+                .to_str()
+                .unwrap()
+                .starts_with("text/html")
+        );
+        let body = to_bytes(response.into_body(), 64 * 1024).await.unwrap();
+        let html = String::from_utf8(body.to_vec()).unwrap();
+        assert!(html.contains("@scalar/api-reference@"));
+        assert!(html.contains("url: '/openapi.json'"));
+        assert!(!html.contains("swagger-ui-bundle.js"));
+    }
+
+    let path = "/openapi.json";
+    let scalar_document = as_json(
+        request(&scalar, Method::GET, path, None).await,
+        StatusCode::OK,
+    )
+    .await;
+    let swagger_document = as_json(
+        request(&swagger, Method::GET, path, None).await,
+        StatusCode::OK,
+    )
+    .await;
+    assert_eq!(scalar_document, swagger_document);
 }
 
 #[tokio::test]

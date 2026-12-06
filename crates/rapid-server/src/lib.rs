@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "auth")]
+pub mod auth;
 pub mod config;
 pub mod data;
 mod endpoint;
@@ -15,12 +17,16 @@ use axum::{
     body::Bytes,
     extract::DefaultBodyLimit,
     http::{StatusCode, header},
+    response::Html,
     routing::get,
 };
 use rapid_core::Resource;
 use schemars::JsonSchema;
 
-use crate::{config::Config, store::Store};
+use crate::{
+    config::{Config, DocsRenderer},
+    store::Store,
+};
 
 mod routes;
 
@@ -48,6 +54,9 @@ pub enum StartupError {
     EndpointConflict(String),
     #[error("resource collection {0:?} registered twice")]
     Duplicate(&'static str),
+    #[cfg(feature = "auth")]
+    #[error("initialize auth: {0}")]
+    Auth(String),
 }
 
 impl Api {
@@ -111,12 +120,21 @@ impl Api {
             store,
             rules: config.resources,
         };
-        Ok(self
-            .router
-            .merge(
+        let docs = match config.http.docs_renderer {
+            DocsRenderer::SwaggerUi => Router::from(
                 utoipa_swagger_ui::SwaggerUi::new("/docs")
                     .config(utoipa_swagger_ui::Config::from("/openapi.json")),
-            )
+            ),
+            DocsRenderer::Scalar => {
+                let page = || async { Html(include_str!("scalar.html")) };
+                Router::new()
+                    .route("/docs", get(page))
+                    .route("/docs/", get(page))
+            }
+        };
+        Ok(self
+            .router
+            .merge(docs)
             .route("/healthz", get(|| async { StatusCode::NO_CONTENT }))
             .route("/readyz", get(routes::ready))
             .route(
