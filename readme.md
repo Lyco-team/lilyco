@@ -20,6 +20,12 @@ Lilyco currently provides a shared Rust command schema and execution runtime for
 | Bridge | Integrate existing apps and games through official APIs, plugins, CLI, SDK/FFI or permitted source adaptation. Rewrite only when worthwhile. |
 | Trust | Share validation, authorization, execution, progress and structured results; preserve stable IDs across locales. |
 
+### Ecosystem boundaries / 生态分工
+
+- **Headless API vs built-in Web GUI**: Production frontends connect to headless OpenAPI 3.1 / REST (`rapid-server` + `lilyco-rapid`) via `openapi-typescript` using any frontend framework (React/`shadcn/ui`, Vue, Svelte, Tauri, Android WebView); `lilyco-gui` (`--gui`) serves as the zero-config local debug console.
+- **Generative / streaming UI**: Dynamic UI aligns with [thesysdev/openui](https://github.com/thesysdev/openui) (MIT) via `Component::OpenUi` and `ctx.open_ui(...)` (OpenUI Lang), superseding the experimental `lilyco-ultra-ui`.
+- **Database & web framework freedom**: Lilyco does **not** lock you into an ORM or database (`sqlx`, `sea-orm`, SQLite, Postgres, or local state all work). For traditional database-heavy cloud CRUD apps, use [laravel/rust](https://github.com/laravel/rust) directly; Lilyco focuses on the AI-native capability runtime (CLI + MCP + OpenAPI + T0–T3 safety + single-binary local/bridge delivery).
+
 These are development goals, not claims of already implemented universal integration. Existing derive and registry APIs remain the compatibility baseline.
 
 - [Vision and roadmap / 愿景与路线](docs/VISION.md)

@@ -473,6 +473,12 @@ pub enum Component {
         items: Vec<NavItem>,
         active: Option<String>,
     },
+    /// OpenUI Lang 流式视图快照（对齐 `thesysdev/openui`，`kind = "open_ui"`）
+    OpenUi {
+        source: String,
+        #[serde(default)]
+        streaming: bool,
+    },
 }
 
 fn half() -> f64 {
@@ -645,5 +651,24 @@ mod tests {
         assert_eq!(s.id, "download");
         assert_eq!(s.title.as_deref(), Some("下载"));
         assert_eq!(s.kind.as_deref(), Some("progress"));
+    }
+
+    #[test]
+    fn open_ui_roundtrip_and_default_streaming() {
+        let v = roundtrip(Component::OpenUi {
+            source: "root = Stack([a])".into(),
+            streaming: true,
+        });
+        assert_eq!(v["kind"], "open_ui");
+        assert_eq!(v["source"], "root = Stack([a])");
+        assert_eq!(v["streaming"], true);
+        let c: Component = serde_json::from_str(r#"{"kind":"open_ui","source":"x"}"#).unwrap();
+        assert_eq!(
+            c,
+            Component::OpenUi {
+                source: "x".into(),
+                streaming: false,
+            }
+        );
     }
 }
