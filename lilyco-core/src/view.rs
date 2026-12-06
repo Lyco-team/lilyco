@@ -176,6 +176,14 @@ pub struct CommandItem {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Component {
+    /// A complete OpenUI Lang 1.0 snapshot for this view slot. Set `streaming`
+    /// while more text is expected and send the final snapshot with it cleared.
+    OpenUi {
+        source: String,
+        #[serde(default)]
+        streaming: bool,
+    },
+
     // ── 容器 / 布局 ──────────────────────────────
     Card {
         title: Option<String>,

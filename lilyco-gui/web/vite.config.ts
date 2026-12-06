@@ -16,11 +16,14 @@ export default defineConfig({
   build: {
     outDir: "../assets/shadcn",
     emptyOutDir: false,
+    cssCodeSplit: false,
+    modulePreload: false,
     rollupOptions: {
+      input: fileURLToPath(new URL("./src/main.tsx", import.meta.url)),
+      output: { entryFileNames: "gui.js", chunkFileNames: "[name].js", assetFileNames: "gui[extname]" },
       onwarn(warning, warn) {
         if (warning.code !== "MODULE_LEVEL_DIRECTIVE") warn(warning);
       },
     },
-    lib: { entry: "src/main.tsx", name: "LilycoGui", formats: ["iife"], fileName: () => "gui.js", cssFileName: "gui" },
   },
 });

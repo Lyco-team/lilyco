@@ -13,7 +13,8 @@ lilyco 从"CLI/TUI/Web 三个独立入口 + 三份重复宿主代码"收敛为
 lilyco (facade)          ← 组合根：唯一知道所有后端的 crate
    ├──► lilyco-cli       │
    ├──► lilyco-tui       │  每个后端只依赖 core，互不感知
-   ├──► lilyco-gui       │
+   ├──► lilyco-serve     │  生产无头 OpenAPI 3.1 + REST + SSE + OpenUI 流
+   ├──► lilyco-gui       │  零配置内置调试台（非生产 UI）
    ├──► lilyco-mcp       │
    └──► lilyco-core      │
         ▲                │
@@ -33,7 +34,8 @@ lilyco (facade)          ← 组合根：唯一知道所有后端的 crate
 | `lilyco-macros` | `#[derive(App)]` / `#[derive(ValueEnum)]` 代码生成 | 不含运行时逻辑 |
 | `lilyco-cli` | schema → clap 渲染 + 内置标志 + 事件格式化输出 | 不再实现线程/宿主 |
 | `lilyco-tui` | ratatui 表单状态机（`TuiApp`：单命令 + 多命令选择页） | 不持有执行逻辑 |
-| `lilyco-gui` | axum 服务器 + SSE + 安全中间件 + HTML 模板 | 不关心任务怎么跑 |
+| `lilyco-serve` | 无头生产级 OpenAPI 3.1 + REST + SSE + Scalar `/docs` + 鉴权/限流/托管文件与后台任务 + 可选静态 SPA 托管 | 不内置业务 UI、不绑定前端框架 |
+| `lilyco-gui` | 零配置内置单页调试控制台（axum + SSE + 本机文件选择器） | 不作为复杂产品的生产前端 |
 | `lilyco-mcp` | MCP 协议（JSON-RPC stdio） | 不关心命令语义 |
 | `lilyco` | 后端选择与装配（组合根） | 不含业务逻辑 |
 
@@ -116,6 +118,9 @@ AI 工具调用正被 MCP 标准化。lilyco 原本只导出手写 `--anthropic-
 | 3 | facade 扫描 argv 决定后端，而不是往 clap 塞标志 | cli 不知道 mcp/gui 的存在，耦合不扩散 |
 | 4 | MCP 手工最小实现，不引官方 SDK | 零依赖、纯函数可测；SDK 留作可选增强 |
 | 5 | `from_args` 保持 `&HashMap`，Handler 内部转换 | 不动 trait 与宏（风险最小），转换成本可忽略 |
+| 6 | 生产 Web 主线收口到 `lilyco-serve`（后端零 UI） | 与 `lilyco-gui` 清晰分层：正式产品用 OpenAPI 3.1 + `openapi-typescript` 接任意前端；`lilyco-gui` 仅作零配置调试保底 |
+| 7 | 动态 / 生成式 UI 对齐 [thesysdev/openui](https://github.com/thesysdev/openui)（MIT） | 通过 `ctx.open_ui(...)` 输出 OpenUI Lang，复用官方 React/Vue/Svelte/Angular 渲染器，冻结 `lilyco-ultra-ui` 实验线 |
+| 8 | 不自研 ORM / 数据库绑定，与 [laravel/rust](https://github.com/laravel/rust) 互补 | 传统云端重数据库 CRUD 走 `laravel/rust` 或 `sqlx`/`sea-orm`；Lilyco 聚焦 AI 能力运行时（CLI + MCP + OpenAPI + T0–T3 安全门控 + 单二进制） |
 
 ## 6. 已知限制（诚实清单）
 

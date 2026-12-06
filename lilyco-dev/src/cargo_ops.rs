@@ -22,8 +22,10 @@ pub enum Surface {
     Cli,
     /// TUI 命令选择页（--tui）
     Tui,
-    /// Web 控制台（--gui）
+    /// Web 调试控制台（--gui）
     Web,
+    /// 无头 OpenAPI 3.1 + REST + SSE 服务（--serve）
+    Serve,
     /// MCP stdio 服务器（--mcp）
     Mcp,
 }
@@ -35,6 +37,7 @@ impl Surface {
             Surface::Cli => None,
             Surface::Tui => Some("--tui"),
             Surface::Web => Some("--gui"),
+            Surface::Serve => Some("--serve"),
             Surface::Mcp => Some("--mcp"),
         }
     }
@@ -136,7 +139,7 @@ fn run_build(app: &Build, ctx: &Context) -> Result<Value, AppError> {
     name = "run",
     run = "run_run",
     safety = "t1",
-    about = "Run the app of the target project (default: current directory) via `cargo run -- <flags> <args>`: --surface selects which surface flag is forwarded to the app (cli forwards nothing, tui -> --tui, web -> --gui, mcp -> --mcp) and --app-arg values are forwarded verbatim after the surface flag. External process invocation running arbitrary app code (safety T1); returns { command, exit }."
+    about = "Run the app of the target project (default: current directory) via `cargo run -- <flags> <args>`: --surface selects which surface flag is forwarded to the app (cli forwards nothing, tui -> --tui, web -> --gui, serve -> --serve, mcp -> --mcp) and --app-arg values are forwarded verbatim after the surface flag. External process invocation running arbitrary app code (safety T1); returns { command, exit }."
 )]
 pub struct Run {
     /// 项目目录（缺省 = 当前目录）
@@ -164,9 +167,10 @@ fn parse_surface(raw: Option<&str>) -> Result<Option<Surface>, AppError> {
         Some("cli") => Ok(Some(Surface::Cli)),
         Some("tui") => Ok(Some(Surface::Tui)),
         Some("web") => Ok(Some(Surface::Web)),
+        Some("serve") => Ok(Some(Surface::Serve)),
         Some("mcp") => Ok(Some(Surface::Mcp)),
         Some(other) => Err(AppError::InvalidArg(format!(
-            "invalid value for surface: {other}（可选 cli|tui|web|mcp）"
+            "invalid value for surface: {other}（可选 cli|tui|web|serve|mcp）"
         ))),
     }
 }
@@ -245,6 +249,7 @@ mod tests {
             Some("--gui"),
             "Web 面的显式标志是 --gui（facade detect_backend 认 --gui/--web）"
         );
+        assert_eq!(Surface::Serve.app_flag(), Some("--serve"));
         assert_eq!(Surface::Mcp.app_flag(), Some("--mcp"));
         assert_eq!(Surface::Cli.app_flag(), None);
     }
@@ -255,9 +260,10 @@ mod tests {
         assert_eq!(parse_surface(None).unwrap(), None);
         assert_eq!(parse_surface(Some("")).unwrap(), None);
         assert_eq!(parse_surface(Some("tui")).unwrap(), Some(Surface::Tui));
+        assert_eq!(parse_surface(Some("serve")).unwrap(), Some(Surface::Serve));
         assert_eq!(parse_surface(Some("mcp")).unwrap(), Some(Surface::Mcp));
         // 非法值必须报错并给出可选值（不能静默当 cli）
         let err = parse_surface(Some("TUI")).expect_err("大小写敏感，认不出要报错");
-        assert!(err.to_string().contains("cli|tui|web|mcp"), "{err}");
+        assert!(err.to_string().contains("cli|tui|web|serve|mcp"), "{err}");
     }
 }

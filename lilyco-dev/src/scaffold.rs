@@ -26,6 +26,133 @@ pub const TEMPLATE_CARGO_TOML: &str = include_str!("../../scripts/domain-templat
 pub const TEMPLATE_MAIN_RS: &str = include_str!("../../scripts/domain-template/src/main.rs");
 pub const TEMPLATE_SHOW_RS: &str = include_str!("../../scripts/domain-template/src/show.rs");
 
+const WEB_PACKAGE_JSON: &str = r#"{
+  "name": "@CRATE@-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "gen:api": "openapi-typescript http://127.0.0.1:4810/openapi.json -o src/api/schema.d.ts"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "openapi-typescript": "^7.6.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0"
+  }
+}
+"#;
+
+const WEB_INDEX_HTML: &str = r#"<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@CRATE@</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+"#;
+
+const WEB_VITE_CONFIG: &str = r#"import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    proxy: {
+      "/api": "http://127.0.0.1:4810",
+      "/openapi.json": "http://127.0.0.1:4810",
+      "/docs": "http://127.0.0.1:4810",
+    },
+  },
+});
+"#;
+
+const WEB_MAIN_TSX: &str = r#"import { StrictMode, useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+
+interface CommandEntry {
+  name: string;
+  about?: string;
+}
+
+function App() {
+  const [commands, setCommands] = useState<CommandEntry[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/v1/commands")
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((body) => setCommands(body.commands ?? []))
+      .catch((err: unknown) => setError(String(err)));
+  }, []);
+
+  return (
+    <main style={{ maxWidth: 720, margin: "2rem auto", fontFamily: "system-ui, sans-serif" }}>
+      <h1>@CRATE@</h1>
+      <p>
+        Backend: <code>@BIN@ --serve</code> ·{" "}
+        <a href="/docs" target="_blank" rel="noreferrer">
+          Scalar API Docs
+        </a>
+      </p>
+      {error && <pre style={{ color: "crimson" }}>{error}</pre>}
+      <ul>
+        {commands.map((c) => (
+          <li key={c.name}>
+            <strong>{c.name}</strong> — {c.about ?? ""}
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);
+"#;
+
+const WEB_README: &str = r#"# @CRATE@ Web Frontend
+
+独立现代前端骨架（后端零 UI，通过 `lilyco-serve` OpenAPI 3.1 契约直连）。
+
+## 快速启动
+
+```bash
+# 1. 启动 Rust 无头后端（暴露 /openapi.json、/docs、/api/v1/*）
+LILYCO_PORT=4810 cargo run -- --serve
+
+# 2. 安装前端依赖并从 /openapi.json 生成零 any 强类型契约
+npm install
+npm run gen:api
+
+# 3. 本地开发（Vite 已代理 /api 与 /openapi.json 到 127.0.0.1:4810）
+npm run dev
+
+# 4. 生产构建（产出 web/dist，可交由 lilyco-serve static_dir 单二进制托管）
+npm run build
+```
+"#;
+
 /// 域名规则：小写字母开头，只含小写字母/数字/连字符，不以连字符结尾、
 /// 不含连续连字符，≤32 字符。返回 Err(原因)。
 pub fn validate_name(name: &str) -> Result<(), String> {
@@ -62,6 +189,16 @@ pub fn substitute(template: &str, crate_name: &str, bin_name: &str) -> String {
 
 /// 在 `parent` 下实例化模板；目标目录已存在时拒绝（与 cargo new 一致，绝不覆盖）
 pub fn scaffold_files(name: &str, parent: &Path) -> Result<(PathBuf, Vec<PathBuf>), String> {
+    scaffold_with_options(name, parent, false)
+}
+
+/// 在 `parent` 下实例化模板；`with_web = true` 时额外生成 `web/` 独立现代前端骨架
+/// （Vite + React 19 + TypeScript + `openapi-typescript`），直连 `--serve`。
+pub fn scaffold_with_options(
+    name: &str,
+    parent: &Path,
+    with_web: bool,
+) -> Result<(PathBuf, Vec<PathBuf>), String> {
     validate_name(name)?;
     let crate_name = format!("lilyco-{name}");
     let bin_name = format!("l{name}");
@@ -71,7 +208,7 @@ pub fn scaffold_files(name: &str, parent: &Path) -> Result<(PathBuf, Vec<PathBuf
     }
     let src = dir.join("src");
     std::fs::create_dir_all(&src).map_err(|e| format!("建目录 {} 失败: {e}", src.display()))?;
-    let files = [
+    let mut files = vec![
         (
             dir.join("Cargo.toml"),
             substitute(TEMPLATE_CARGO_TOML, &crate_name, &bin_name),
@@ -85,6 +222,33 @@ pub fn scaffold_files(name: &str, parent: &Path) -> Result<(PathBuf, Vec<PathBuf
             substitute(TEMPLATE_SHOW_RS, &crate_name, &bin_name),
         ),
     ];
+    if with_web {
+        let web_src = dir.join("web").join("src");
+        std::fs::create_dir_all(&web_src)
+            .map_err(|e| format!("建目录 {} 失败: {e}", web_src.display()))?;
+        files.extend([
+            (
+                dir.join("web").join("package.json"),
+                substitute(WEB_PACKAGE_JSON, &crate_name, &bin_name),
+            ),
+            (
+                dir.join("web").join("index.html"),
+                substitute(WEB_INDEX_HTML, &crate_name, &bin_name),
+            ),
+            (
+                dir.join("web").join("vite.config.ts"),
+                substitute(WEB_VITE_CONFIG, &crate_name, &bin_name),
+            ),
+            (
+                web_src.join("main.tsx"),
+                substitute(WEB_MAIN_TSX, &crate_name, &bin_name),
+            ),
+            (
+                dir.join("web").join("README.md"),
+                substitute(WEB_README, &crate_name, &bin_name),
+            ),
+        ]);
+    }
     let mut written = Vec::new();
     for (path, body) in files {
         std::fs::write(&path, &body).map_err(|e| format!("写 {} 失败: {e}", path.display()))?;
@@ -93,13 +257,13 @@ pub fn scaffold_files(name: &str, parent: &Path) -> Result<(PathBuf, Vec<PathBuf
     Ok((dir, written))
 }
 
-/// `lilyco new` — 生成一个四端域应用骨架
+/// `lilyco new` — 生成一个域应用骨架（可选附带独立 `web/` 前端模板）
 #[derive(App)]
 #[app(
     name = "new",
     run = "run_new",
     safety = "t1",
-    about = "Scaffold a new four-surface (CLI / TUI / Web / MCP) domain app from the embedded domain template: creates directory `lilyco-<name>` with Cargo.toml, src/main.rs and src/show.rs, substituting @CRATE@ -> lilyco-<name> and @BIN@ -> l<name>. Never overwrites an existing directory. Writes files (safety T1); returns { crate_name, bin_name, dir, files }. The generated crate expects to live inside the lilyco workspace (path dependency on ../lilyco)."
+    about = "Scaffold a new domain app (CLI / TUI / Serve / Web / MCP) from the embedded domain template: creates directory `lilyco-<name>` with Cargo.toml, src/main.rs and src/show.rs, substituting @CRATE@ -> lilyco-<name> and @BIN@ -> l<name>. Pass --web to also generate a decoupled Vite + React + openapi-typescript frontend under web/ wired to --serve. Never overwrites an existing directory. Writes files (safety T1); returns { crate_name, bin_name, dir, files }."
 )]
 pub struct New {
     /// 域名（小写字母开头；生成 crate `lilyco-<name>`、二进制 `l<name>`）
@@ -107,18 +271,27 @@ pub struct New {
 
     /// 目标父目录（缺省 = 当前目录）
     pub dir: Option<PathBuf>,
+
+    /// 同步生成独立 `web/` 前端骨架（Vite + React 19 + openapi-typescript，直连 --serve）
+    pub web: bool,
 }
 
 fn run_new(app: &New, ctx: &Context) -> Result<Value, AppError> {
     let start = std::time::Instant::now();
     validate_name(&app.name).map_err(AppError::InvalidInput)?;
     let parent = app.dir.clone().unwrap_or_else(|| PathBuf::from("."));
+    let total = if app.web { 8 } else { 3 };
     ctx.emit(Progress::Started {
-        total: Some(3),
+        total: Some(total),
         message: Some(format!("scaffolding lilyco-{}", app.name)),
     });
-    let (dir, files) = scaffold_files(&app.name, &parent).map_err(AppError::Runtime)?;
-    ctx.tick(3, Some(3), "");
+    let (dir, files) = if app.web {
+        scaffold_with_options(&app.name, &parent, true)
+    } else {
+        scaffold_files(&app.name, &parent)
+    }
+    .map_err(AppError::Runtime)?;
+    ctx.tick(total, Some(total), "");
     let result = json!({
         "crate_name": format!("lilyco-{}", app.name),
         "bin_name": format!("l{}", app.name),
@@ -197,5 +370,22 @@ mod tests {
         // 绝不覆盖：同目录再来一次必须报错
         let err = scaffold_files("todo", tmp.path()).expect_err("二次脚手架应被拒");
         assert!(err.contains("拒绝覆盖"), "错误要说明拒绝覆盖: {err}");
+    }
+
+    #[test]
+    fn scaffolds_decoupled_web_starter_when_requested() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let (dir, files) =
+            scaffold_with_options("dash", tmp.path(), true).expect("--web 脚手架应成功");
+        assert_eq!(files.len(), 8, "3 个 Rust 文件 + 5 个独立前端文件");
+        let pkg = std::fs::read_to_string(dir.join("web").join("package.json")).expect("读 pkg");
+        assert!(pkg.contains("\"name\": \"lilyco-dash-web\""));
+        assert!(pkg.contains("openapi-typescript"));
+        assert!(!pkg.contains("@CRATE@"));
+        let tsx = std::fs::read_to_string(dir.join("web").join("src").join("main.tsx"))
+            .expect("读 main.tsx");
+        assert!(tsx.contains("ldash --serve"));
+        assert!(tsx.contains("/api/v1/commands"));
+        assert!(!tsx.contains("@BIN@"));
     }
 }

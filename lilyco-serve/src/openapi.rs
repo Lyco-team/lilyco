@@ -62,6 +62,7 @@ pub(crate) fn build_openapi_for(
                     "command": { "type": "string" },
                     "data": data_schema,
                     "telemetry": { "type": "array", "items": { "type": "object" } },
+                    "views": { "type": "object", "description": "Latest OpenUI view per slot", "additionalProperties": { "$ref": "#/components/schemas/OpenUiView" } },
                     "elapsed_ms": { "type": "integer" }
                 }
             }),
@@ -174,6 +175,15 @@ pub(crate) fn build_openapi_for(
                 }
             },
             "schemas": {
+                "OpenUiView": {
+                    "type": "object",
+                    "required": ["kind", "source", "streaming"],
+                    "properties": {
+                        "kind": { "const": "open_ui" },
+                        "source": { "type": "string", "description": "An OpenUI Lang 1.0 snapshot" },
+                        "streaming": { "type": "boolean" }
+                    }
+                },
                 "ApiOk": {
                     "type": "object",
                     "required": ["ok", "command", "data", "telemetry", "elapsed_ms"],
@@ -182,6 +192,7 @@ pub(crate) fn build_openapi_for(
                         "command": { "type": "string" },
                         "data": {},
                         "telemetry": { "type": "array", "items": { "type": "object" } },
+                        "views": { "type": "object", "description": "Latest OpenUI view per slot", "additionalProperties": { "$ref": "#/components/schemas/OpenUiView" } },
                         "elapsed_ms": { "type": "integer" }
                     }
                 },

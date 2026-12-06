@@ -1,6 +1,6 @@
 [package]
 name = "lilyco"
-version = "0.3.10"
+version = "0.3.11"
 edition = "2021"
 description = "Lilyco facade — one dependency, auto backend selection (CLI / TUI / Web / MCP)"
 license = "MIT OR Apache-2.0"
@@ -10,7 +10,7 @@ categories = ["command-line-interface", "development-tools"]
 
 [dependencies]
 # 永远可用（纯 Rust，任何平台）：CLI / MCP / core / 宏
-lilyco-core = { version = "0.3.5", path = "../lilyco-core" }
+lilyco-core = { version = "0.3.7", path = "../lilyco-core" }
 lilyco-cli = { version = "0.3.1", path = "../lilyco-cli" }
 lilyco-mcp = { version = "0.3", path = "../lilyco-mcp" }
 lilyco-ultra-ui = { version = "0.3", path = "../lilyco-ultra-ui", optional = true }
@@ -20,9 +20,9 @@ serde = { workspace = true, features = ["derive"] }
 serde_json = "1"
 
 # 可选后端：TUI（crossterm 不支持 android，cfg(unix) 不含 android）、Web
-lilyco-tui = { version = "0.3.7", path = "../lilyco-tui", optional = true }
-lilyco-gui = { version = "0.3.4", path = "../lilyco-gui", optional = true }
-lilyco-serve = { version = "0.2.2", path = "../lilyco-serve", optional = true }
+lilyco-tui = { version = "0.3.8", path = "../lilyco-tui", optional = true }
+lilyco-gui = { version = "0.3.5", path = "../lilyco-gui", optional = true }
+lilyco-serve = { version = "0.2.3", path = "../lilyco-serve", optional = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"], optional = true }
 crossterm = { version = "0.28", optional = true }
 ratatui = { version = "0.29", optional = true }
@@ -44,3 +44,15 @@ serve = ["dep:lilyco-serve", "dep:tokio"]
 # Ultra UI：JSON → React 生成器 playground（--ultra）
 # run_ultra 自建 tokio runtime，所以单开 ultra 也必须带 dep:tokio
 ultra = ["dep:lilyco-ultra-ui", "dep:tokio"]
+
+[[example]]
+name = "hello_serve"
+required-features = ["serve"]
+
+[[example]]
+name = "ai_agent_tool"
+required-features = ["serve"]
+
+[[example]]
+name = "ops_gateway"
+required-features = ["serve"]

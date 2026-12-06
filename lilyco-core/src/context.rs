@@ -141,6 +141,20 @@ impl Context {
         });
     }
 
+    /// 便捷：发送或更新一个 OpenUI Lang 流式视图快照（对齐 `thesysdev/openui`）
+    ///
+    /// `--serve` 通过 SSE `view` 事件（以及同步响应的 `views` 字段）原样下发；
+    /// `--gui` 与独立 OpenUI 前端共用同一渲染契约。
+    pub fn open_ui(&self, id: impl Into<String>, source: impl Into<String>, streaming: bool) {
+        self.view(
+            id,
+            crate::view::Component::OpenUi {
+                source: source.into(),
+                streaming,
+            },
+        );
+    }
+
     /// 便捷：声明/更新一个进度条（`total: None` 表示不确定）
     pub fn view_progress(
         &self,
@@ -252,3 +266,38 @@ const _: fn() = || {
     fn assert_send<T: Send>() {}
     assert_send::<Context>();
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::view::Component;
+    use std::sync::mpsc;
+
+    #[test]
+    fn open_ui_emits_streaming_and_final_view_events() {
+        let (tx, rx) = mpsc::channel();
+        let ctx = Context::new(
+            tx,
+            Arc::new(AtomicBool::new(false)),
+            OutputFormat::JsonStream,
+        );
+        ctx.open_ui("panel", "root = Stack([a])", true);
+        ctx.open_ui("panel", "root = Stack([a])\na = Text(\"done\")", false);
+        let events: Vec<Progress> = rx.try_iter().collect();
+        assert_eq!(events.len(), 2);
+        assert!(matches!(
+            &events[0],
+            Progress::View {
+                id,
+                component: Component::OpenUi { source, streaming: true }
+            } if id == "panel" && source == "root = Stack([a])"
+        ));
+        assert!(matches!(
+            &events[1],
+            Progress::View {
+                id,
+                component: Component::OpenUi { source, streaming: false }
+            } if id == "panel" && source.contains("Text(\"done\")")
+        ));
+    }
+}

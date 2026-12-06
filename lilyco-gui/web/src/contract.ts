@@ -3,7 +3,7 @@
 /**
  * 参数类型的枚举，决定三端如何渲染输入控件
  *
- * CLI: Flag → --flag, Text → --name <value>, Number → --count <num>, Enum → --mode <choice>, Path → --file <path>, List → --tag a --tag b
+ * CLI: `Flag` → `--flag`, `Text` → `--name <value>`, `Number` → `--count <num>`, `Enum` → `--mode <choice>`, `Path` → `--file <path>`, `List` → `--tag a --tag b`
  */
 export type ArgKind =
   | {
@@ -140,6 +140,12 @@ export type LogLevel = "debug" | "info" | "warn" | "error";
  */
 export type Component =
   | {
+      kind: "open_ui";
+      source: string;
+      streaming?: boolean;
+      [k: string]: unknown;
+    }
+  | {
       children?: Component[];
       description?: string | null;
       kind: "card";
@@ -203,6 +209,7 @@ export type Component =
       active?: string | null;
       items?: NavItem[];
       kind: "sidebar";
+      selected?: number | null;
       [k: string]: unknown;
     }
   | {
@@ -492,6 +499,37 @@ export type Component =
       items?: NavItem[];
       kind: "navigation_menu";
       [k: string]: unknown;
+    }
+  | {
+      entries: MessageEntry[];
+      kind: "message_list";
+      selected?: number | null;
+      unread?: number | null;
+      [k: string]: unknown;
+    }
+  | {
+      attachments?: string[];
+      kind: "composer";
+      mode?: ComposerMode & string;
+      placeholder?: string;
+      value?: string;
+      [k: string]: unknown;
+    }
+  | {
+      active?: boolean;
+      children?: Component[];
+      id: string;
+      kind: "pane";
+      title: string;
+      [k: string]: unknown;
+    }
+  | {
+      alt?: string;
+      height?: number | null;
+      kind: "image";
+      src: string;
+      width?: number | null;
+      [k: string]: unknown;
     };
 /**
  * 语义色调：前端映射到自己的 success / warning / destructive 变体
@@ -509,6 +547,10 @@ export type ButtonVariant = "primary" | "outline" | "ghost" | "danger";
  * Sheet 的贴边方向
  */
 export type SheetSide = "top" | "right" | "bottom" | "left";
+/**
+ * 输入区模式
+ */
+export type ComposerMode = "normal" | "insert";
 
 /**
  * Schema export roots. The Web renderer receives each field through its own HTTP operation.
@@ -646,6 +688,19 @@ export interface CommandItem {
   action: string;
   hint?: string | null;
   label: string;
+  [k: string]: unknown;
+}
+/**
+ * 单条聊天消息
+ */
+export interface MessageEntry {
+  author: string;
+  body: string;
+  edited?: boolean;
+  mine?: boolean;
+  reply_to?: string | null;
+  time: string;
+  tone?: Tone & string;
   [k: string]: unknown;
 }
 export interface UiRunRequest {

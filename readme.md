@@ -77,6 +77,14 @@ npx openapi-typescript http://127.0.0.1:4810/openapi.json -o src/api/schema.d.ts
 | **前端耦合度** | 后端拼 HTML 或 CLI 表单式 GUI 反人类 | **`lilyco-serve` 后端零 UI**：只吐 OpenAPI 3.1 + REST + SSE，React/`shadcn/ui`/Vue/Tauri 自由组合 |
 | **AI 权限安全** | 无统一安全分级，易误触发危险操作 | 内置 **T0 只读 / T1 需确认 / T2 需令牌 / T3 禁止远程**，CLI / HTTP / MCP 三端统一门控 |
 | **交付方式** | 需额外配 Nginx + Node.js | 支持 `static_dir = "./web/dist"`，单二进制同时托管 API 与编译好的前端 SPA |
+| **动态 AI 界面** | 手写协议或多前端重复适配 | 原生兼容 [thesysdev/openui](https://github.com/thesysdev/openui)（`ctx.open_ui(...)` 流式输出 OpenUI Lang，React/Vue/Svelte/Angular 通用渲染） |
+
+### 生态分工：不重复造轮子，按层自由组合
+
+- **前端 UI 自由**：固定业务界面（大屏、控制台、门户）走 `lilyco-serve`（OpenAPI 3.1 + `openapi-typescript`）接任意前端（React/`shadcn/ui`、Vue、Svelte、Tauri、Android WebView）；动态 / AI 生成界面直接用 [thesysdev/openui](https://github.com/thesysdev/openui)（MIT）流式渲染 `OpenUI Lang`。
+- **数据库自由**：Lilyco **不绑定 ORM 与数据库**，业务函数内自由选用 `sqlx`、`sea-orm`、SQLite、PostgreSQL、Redis 或纯本机状态。
+- **与 `laravel/rust` 的边界**：[laravel/rust](https://github.com/laravel/rust) 擅长传统云端重数据库 CRUD 全栈（ORM + 迁移 + 队列 + Inertia）；**Lilyco 专注 AI-Native 能力运行时**（同一份 Rust 契约同时出 CLI / MCP / OpenAPI+SSE + T0–T3 AI 安全门控 + 单二进制本机/跨端交付），二者互补而非替代。
+- **`--serve` vs `--gui`**：正式产品与独立前端一律走 **`lilyco-serve`（`--serve`）**；`lilyco-gui`（`--gui`）仅定位为零配置本地调试/保底控制台；早期实验性的 `lilyco-ultra-ui` 已冻结，动态界面统一收口到 OpenUI Lang。
 
 ---
 
@@ -98,6 +106,7 @@ npx openapi-typescript http://127.0.0.1:4810/openapi.json -o src/api/schema.d.ts
 ## Runnable Examples（开箱即用示例）
 
 - [hello_serve.rs](lilyco/examples/hello_serve.rs) — 30 秒无宏入门（CLI / OpenAPI 3.1 + Scalar / MCP）
+- [openui.rs](lilyco/examples/openui.rs) — `ctx.open_ui(...)` 流式输出 OpenUI Lang（`--serve` 与 `--gui` 共享同一契约）
 - [ops_gateway.rs](lilyco/examples/ops_gateway.rs) — 生产级运维网关（T0/T1/T3 `SafetyTier` 门控 + Bearer 鉴权 + SSE 流式输出）
 - [ai_agent_tool.rs](lilyco/examples/ai_agent_tool.rs) — AI Agent 与人类双端共享契约（同一注册表同时服务 `--mcp` 与 `--serve`）
 

@@ -1,6 +1,6 @@
 [package]
 name = "lilyco-serve"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2021"
 description = "Production-grade headless OpenAPI 3.1 + REST + SSE server for Lilyco — zero UI, frontend-framework agnostic"
 license.workspace = true
@@ -13,7 +13,7 @@ async-stream = "0.3"
 axum.workspace = true
 futures-core = "0.3"
 futures-util = "0.3"
-lilyco-core = { version = "0.3.6", path = "../lilyco-core", features = ["ui-schema"] }
+lilyco-core = { version = "0.3.7", path = "../lilyco-core", features = ["ui-schema"] }
 schemars = { version = "0.8.22", features = ["uuid1"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true

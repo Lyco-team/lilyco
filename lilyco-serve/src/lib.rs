@@ -160,6 +160,76 @@ mod tests {
     use serde_json::{json, Value};
     use tower::ServiceExt;
 
+    #[tokio::test]
+    async fn openui_view_uses_same_contract_in_rest_and_sse() {
+        let mut registry = Registry::new();
+        let schema = CommandSchema {
+            name: "report".into(),
+            about: "Report".into(),
+            args: vec![],
+            subcommands: vec![],
+            safety: SafetyTier::ReadOnly,
+        };
+        registry
+            .register(
+                RegisteredCommand::new("report", schema).with_handler(Arc::new(|ctx, _| {
+                    for (source, streaming) in [
+                        ("root = Stack([message])", true),
+                        ("root = Stack([message])\nmessage = Text(\"Ready\")", false),
+                    ] {
+                        ctx.view(
+                            "summary",
+                            lilyco_core::view::Component::OpenUi {
+                                source: source.into(),
+                                streaming,
+                            },
+                        );
+                    }
+                    Ok(json!({ "ok": true }))
+                })),
+            )
+            .unwrap();
+        let renderer =
+            ServeRenderer::new(ServeConfig::localhost("test", 0).with_auth_token("test-token"));
+        let router = renderer.router(registry);
+        let request = |path| {
+            Request::post(path)
+                .header("authorization", "Bearer test-token")
+                .header("content-type", "application/json")
+                .body(Body::from("{}"))
+                .unwrap()
+        };
+        let rest = router
+            .clone()
+            .oneshot(request("/api/v1/report"))
+            .await
+            .unwrap();
+        assert_eq!(rest.status(), StatusCode::OK);
+        let rest: Value =
+            serde_json::from_slice(&rest.into_body().collect().await.unwrap().to_bytes()).unwrap();
+        assert_eq!(rest["views"]["summary"]["kind"], "open_ui");
+        assert_eq!(rest["views"]["summary"]["streaming"], false);
+        assert_eq!(rest["data"], json!({ "ok": true }));
+
+        let sse = router
+            .oneshot(request("/api/v1/report/stream"))
+            .await
+            .unwrap();
+        assert_eq!(sse.status(), StatusCode::OK);
+        let sse = sse.into_body().collect().await.unwrap().to_bytes();
+        let wire = std::str::from_utf8(&sse).unwrap();
+        let views: Vec<Value> = wire
+            .lines()
+            .filter_map(|line| line.strip_prefix("data: "))
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter(|event| event["type"] == "view")
+            .collect();
+        assert_eq!(views.len(), 2);
+        assert_eq!(views[0]["component"]["streaming"], true);
+        assert_eq!(views[1]["component"], rest["views"]["summary"]);
+        assert!(wire.contains("event: done"));
+    }
+
     fn sample_registry() -> Registry {
         let mut reg = Registry::new();
         let schema = CommandSchema {
