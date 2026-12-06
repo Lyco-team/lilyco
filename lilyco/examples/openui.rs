@@ -1,5 +1,4 @@
 //! Run the same command under `--gui` and `--serve` with `--features web,serve`.
-use lilyco::__core::view::Component;
 use lilyco::prelude::*;
 use serde_json::json;
 
@@ -18,21 +17,9 @@ fn report(input: &Report, ctx: &Context) -> Result<serde_json::Value, AppError> 
     let greeting = format!("Hello, {}!", input.name);
     let title = serde_json::to_string(&greeting)?;
     let heading = format!("root = Stack([card])\ncard = ResultCard({title}, [details])\n");
-    ctx.view(
-        "report",
-        Component::OpenUi {
-            source: heading.clone(),
-            streaming: true,
-        },
-    );
+    ctx.open_ui("report", &heading, true);
     let source = format!("{heading}details = CommandButton(\"Next command\", \"next\")\n");
-    ctx.view(
-        "report",
-        Component::OpenUi {
-            source,
-            streaming: false,
-        },
-    );
+    ctx.open_ui("report", source, false);
     Ok(json!({ "greeting": greeting }))
 }
 

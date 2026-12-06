@@ -5,7 +5,8 @@
 //!
 //! ```bash
 //! @BIN@ show --path ./Cargo.toml --json
-//! @BIN@ --gui        # Web 控制台（?cmd= 切换命令）
+//! @BIN@ --serve      # 生产无头 OpenAPI 3.1 + REST + SSE + Scalar /docs（接任意前端）
+//! @BIN@ --gui        # 零配置内置调试控制台（?cmd= 切换命令）
 //! @BIN@ --tui        # TUI 命令选择页
 //! @BIN@ --mcp        # MCP 服务器（agent 直接调）
 //! @BIN@ --schema     # 打印整张注册表清单
