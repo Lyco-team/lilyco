@@ -11,6 +11,8 @@
 //! `ReadOnly` 的命令时，自动把 handler 包进策略检查，CLI / TUI / Web / MCP
 //! 四个后端共用同一道门，无一处旁路。
 
+use alloc::format;
+use alloc::string::String;
 use serde::{Deserialize, Serialize};
 
 /// 命令的安全分级

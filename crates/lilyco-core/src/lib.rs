@@ -12,30 +12,42 @@
 //! use lilyco_core::prelude::*;
 //! ```
 
+#![cfg_attr(not(feature = "std"), no_std)]
+extern crate alloc;
+
 // ── 模块声明 ──────────────────────────────────────────────
 
 pub mod action;
+#[cfg(feature = "std")]
 pub mod app;
+#[cfg(feature = "std")]
 pub mod context;
 pub mod error;
+#[cfg(feature = "std")]
 pub mod executor;
 pub mod progress;
+#[cfg(feature = "std")]
 pub mod registry;
 pub mod safety;
 pub mod schema;
 pub mod theme;
 pub mod view;
+#[cfg(feature = "std")]
 pub mod web_ui;
 
 // Re-exports at crate root for macro-generated code
 pub use action::UiAction;
+#[cfg(feature = "std")]
 pub use app::{App, Renderer};
+#[cfg(feature = "std")]
 pub use context::{Context, HostBridge, OutputFormat};
 pub use error::AppError;
+#[cfg(feature = "std")]
 pub use executor::{
     execute, execute_with, spawn, spawn_with, spawn_with_actions, RunOutcome, Task,
 };
 pub use progress::{LogLevel, Progress};
+#[cfg(feature = "std")]
 pub use registry::{Handler, RegisteredCommand, Registry, RegistryError};
 pub use safety::{
     DenyElevated, GateDecision, GateRequest, Interactive, SafetyPolicy, SafetyTier, Unrestricted,
@@ -55,7 +67,7 @@ pub use view::{
 
 // ── 测试 ──────────────────────────────────────────────────
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 mod tests {
     use crate::prelude::*;
     use crate::schema::{ArgKind, ArgSchema, CommandSchema};
@@ -497,13 +509,17 @@ mod tests {
 /// Lilyco 的 prelude：一次导入所有常用类型和 trait
 pub mod prelude {
     pub use crate::action::UiAction;
+    #[cfg(feature = "std")]
     pub use crate::app::{App, Renderer};
+    #[cfg(feature = "std")]
     pub use crate::context::{Context, HostBridge, OutputFormat};
     pub use crate::error::AppError;
+    #[cfg(feature = "std")]
     pub use crate::executor::{
         execute, execute_with, spawn, spawn_with, spawn_with_actions, RunOutcome, Task,
     };
     pub use crate::progress::{LogLevel, Progress};
+    #[cfg(feature = "std")]
     pub use crate::registry::{Handler, RegisteredCommand, Registry, RegistryError};
     pub use crate::safety::{
         DenyElevated, GateDecision, GateRequest, Interactive, SafetyPolicy, SafetyTier,

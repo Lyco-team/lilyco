@@ -8,6 +8,9 @@
 //! 3. **一套 Token 驱动全部主流框架**：覆盖 shadcn/ui、Ant Design、Material 3、daisyUI、
 //!    Chakra UI、Mantine、HeroUI、Element Plus、Radix Headless、PrimeReact 10 套官方预设。
 
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 /// Lilyco UI 协议版本（向后兼容承诺：主版本 `1` 内永不删除或破坏已有 `Component` kind 与核心 Token）。

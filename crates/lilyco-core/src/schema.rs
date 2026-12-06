@@ -1,3 +1,7 @@
+use alloc::boxed::Box;
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 use crate::error::AppError;
@@ -256,9 +260,12 @@ fn validate_kind(arg: &ArgSchema, kind: &ArgKind, v: &serde_json::Value) -> Resu
             if arg.required && s.is_empty() {
                 return Err(format!("必填参数 {name} 不能为空"));
             }
+            #[cfg(feature = "std")]
             if *must_exist && !std::path::Path::new(s).exists() {
                 return Err(format!("路径不存在: {name} = {s}"));
             }
+            #[cfg(not(feature = "std"))]
+            let _ = must_exist;
             Ok(())
         }
         ArgKind::List { item } => {

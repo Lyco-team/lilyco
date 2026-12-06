@@ -10,19 +10,21 @@ keywords = ["cli", "tui", "web", "ai", "schema"]
 categories = ["command-line-interface", "development-tools"]
 
 [dependencies]
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-thiserror = "1"
+serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "1", default-features = false, features = ["alloc"] }
+thiserror = { version = "1", optional = true }
 schemars = { version = "0.8.22", optional = true }
 
-# 没有任何特性。core 是后端无关的领域层（AGENTS 硬规则 3），不该 advertise 后端开关。
-# 原先的 cli=[] / tui=[] / gui=[] 是空壳：全仓库零引用（Cargo.toml 的 features 与
-# cfg(feature = …) 都查过），留着只会让集成方以为开它们能改变什么。
-# 要挑后端，开 facade 的 lilyco/{tui,web,ultra} 或域 crate 的 full/android。
+# core 是后端无关的领域层（AGENTS 硬规则 3）：
+# - 默认启用 `std`（包含 executor / Registry / Context / App / AppError）；
+# - 关闭默认特性（`default-features = false`）时进入 `#![no_std]` + `alloc` 模式，
+#   可供 Android cdylib、WASM 与嵌入式领域层直接复用 Schema / Safety / Progress / View / Theme。
 
 [features]
+default = ["std"]
+std = ["serde/std", "serde_json/std", "dep:thiserror"]
 # 为契约工具生成 JSON Schema，应用运行时不需要该依赖。
-ui-schema = ["dep:schemars"]
+ui-schema = ["std", "dep:schemars"]
 
 [[example]]
 name = "ui_contract"

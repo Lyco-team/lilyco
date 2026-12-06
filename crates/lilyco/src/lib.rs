@@ -83,8 +83,12 @@ use std::sync::Arc;
 #[doc(hidden)]
 pub use lilyco_core as __core;
 
-/// 常用导入（trait + 类型 + derive 宏）
+pub mod router;
+pub use router::{CommandInput, CommandOutput, Router};
+
+/// 常用导入（trait + 类型 + 无宏路由 + derive 宏）
 pub mod prelude {
+    pub use crate::router::{CommandInput, CommandOutput, Router};
     pub use lilyco_core::prelude::*;
     pub use lilyco_macros::{App, ValueEnum};
 }

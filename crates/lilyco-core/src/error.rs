@@ -1,31 +1,52 @@
+use alloc::string::{String, ToString};
+use core::fmt;
 use serde::de::{self, EnumAccess, VariantAccess};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// App 的统一错误类型
 ///
 /// 覆盖参数错误、输入无效、运行错误、取消信号、IO 和序列化等场景。
-#[derive(Debug, thiserror::Error)]
+/// 在 `no_std + alloc` 模式下同样可用（`Io` 变体仅在 `std` 特性下启用）。
+#[derive(Debug)]
 pub enum AppError {
-    #[error("参数错误: {0}")]
     InvalidArg(String),
-
-    #[error("输入无效: {0}")]
     InvalidInput(String),
-
-    #[error("执行失败: {0}")]
     Runtime(String),
-
-    #[error("已取消")]
     Cancelled,
-
-    #[error("安全门: {0}")]
     Safety(String),
+    #[cfg(feature = "std")]
+    Io(std::io::Error),
+    Serialize(serde_json::Error),
+}
 
-    #[error("IO 错误: {0}")]
-    Io(#[from] std::io::Error),
+impl fmt::Display for AppError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            AppError::InvalidArg(msg) => write!(f, "参数错误: {msg}"),
+            AppError::InvalidInput(msg) => write!(f, "输入无效: {msg}"),
+            AppError::Runtime(msg) => write!(f, "执行失败: {msg}"),
+            AppError::Cancelled => f.write_str("已取消"),
+            AppError::Safety(msg) => write!(f, "安全门: {msg}"),
+            #[cfg(feature = "std")]
+            AppError::Io(e) => write!(f, "IO 错误: {e}"),
+            AppError::Serialize(e) => write!(f, "序列化错误: {e}"),
+        }
+    }
+}
 
-    #[error("序列化错误: {0}")]
-    Serialize(#[from] serde_json::Error),
+impl core::error::Error for AppError {}
+
+#[cfg(feature = "std")]
+impl From<std::io::Error> for AppError {
+    fn from(err: std::io::Error) -> Self {
+        AppError::Io(err)
+    }
+}
+
+impl From<serde_json::Error> for AppError {
+    fn from(err: serde_json::Error) -> Self {
+        AppError::Serialize(err)
+    }
 }
 
 // ── Serialize ──────────────────────────────────────────────
@@ -70,7 +91,7 @@ struct AppErrorVisitor;
 impl<'de> de::Visitor<'de> for AppErrorVisitor {
     type Value = AppError;
 
-    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.write_str("an AppError variant")
     }
 
@@ -88,18 +109,27 @@ impl<'de> de::Visitor<'de> for AppErrorVisitor {
                 let msg: String = data.newtype_variant()?;
                 Ok(AppError::Safety(msg))
             }
+            #[cfg(feature = "std")]
             "Io" => {
                 let msg: String = data.newtype_variant()?;
-                Ok(AppError::Io(std::io::Error::new(
-                    std::io::ErrorKind::Other,
-                    msg,
-                )))
+                Ok(AppError::Io(std::io::Error::other(msg)))
             }
+            #[cfg(not(feature = "std"))]
+            "Io" => {
+                let msg: String = data.newtype_variant()?;
+                Ok(AppError::Runtime(msg))
+            }
+            #[cfg(feature = "std")]
             "Serialize" => {
                 let msg: String = data.newtype_variant()?;
                 Ok(AppError::Serialize(serde_json::Error::io(
-                    std::io::Error::new(std::io::ErrorKind::Other, msg),
+                    std::io::Error::other(msg),
                 )))
+            }
+            #[cfg(not(feature = "std"))]
+            "Serialize" => {
+                let msg: String = data.newtype_variant()?;
+                Ok(AppError::Runtime(msg))
             }
             _ => Err(de::Error::unknown_variant(variant, VARIANTS)),
         }
@@ -116,6 +146,7 @@ impl AppError {
             AppError::Runtime(_) => 2,
             AppError::Cancelled => 3,
             AppError::Safety(_) => 4,
+            #[cfg(feature = "std")]
             AppError::Io(_) => 5,
             AppError::Serialize(_) => 6,
         }
@@ -128,6 +159,7 @@ impl AppError {
             AppError::Runtime(_) => "Runtime",
             AppError::Cancelled => "Cancelled",
             AppError::Safety(_) => "Safety",
+            #[cfg(feature = "std")]
             AppError::Io(_) => "Io",
             AppError::Serialize(_) => "Serialize",
         }
@@ -140,6 +172,7 @@ impl AppError {
             | AppError::Runtime(msg)
             | AppError::Safety(msg) => msg.clone(),
             AppError::Cancelled => String::new(),
+            #[cfg(feature = "std")]
             AppError::Io(e) => e.to_string(),
             AppError::Serialize(e) => e.to_string(),
         }
