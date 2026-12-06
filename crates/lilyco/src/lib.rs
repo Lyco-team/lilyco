@@ -65,6 +65,8 @@ pub mod rapid;
 
 // TUI 后端专属导入（crossterm 不支持 Android，按 feature 门控）
 #[cfg(feature = "tui")]
+use lilyco_core::action::UiAction;
+#[cfg(feature = "tui")]
 use lilyco_core::executor;
 #[cfg(feature = "tui")]
 use lilyco_core::progress::LogLevel;
@@ -300,7 +302,80 @@ pub fn run_web_registry(app_name: &str, registry: Registry) {
 /// }
 /// ```
 pub fn run_registry(app_name: &str, registry: Registry) {
+    let raw: Vec<String> = std::env::args().collect();
+    let program = raw.first().cloned().unwrap_or_else(|| app_name.to_string());
+    let args: Vec<String> = raw.iter().skip(1).cloned().collect();
+    let default = registry
+        .default_command()
+        .filter(|name| registry.contains(name));
+    let stdin_is_terminal = std::io::stdin().is_terminal();
+    let stdout_is_terminal = std::io::stdout().is_terminal();
+    if let Some((mode, invocation)) = default_command_invocation(
+        &program,
+        &args,
+        default,
+        stdin_is_terminal,
+        stdout_is_terminal,
+    ) {
+        let default_name = default.map(str::to_string);
+        let policy: std::sync::Arc<dyn lilyco_core::safety::SafetyPolicy> =
+            std::sync::Arc::new(lilyco_core::safety::Interactive);
+        let registry = into_registry_with_policy(registry, policy);
+        match mode {
+            DefaultCommandMode::Cli => {
+                run_cli_registry_from(app_name, registry, invocation);
+            }
+            #[cfg(feature = "tui")]
+            DefaultCommandMode::Tui => {
+                if run_tui_registry_impl_with_default(app_name, &registry, default_name.as_deref())
+                    .is_err()
+                {
+                    let fallback = vec![
+                        program,
+                        default_name.unwrap_or_else(|| app_name.to_string()),
+                    ];
+                    run_cli_registry_from(app_name, registry, fallback);
+                }
+            }
+            #[cfg(not(feature = "tui"))]
+            DefaultCommandMode::Tui => {
+                run_cli_registry_from(app_name, registry, invocation);
+            }
+        }
+        return;
+    }
     run_registry_with(app_name, registry, detect_registry_backend());
+}
+
+/// 无参数默认命令的后端选择（纯函数，便于无 TTY 单测）
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DefaultCommandMode {
+    Tui,
+    Cli,
+}
+
+/// 无参数 + default_command 时构造等价启动参数；显式参数时返回 None。
+fn default_command_invocation(
+    program: &str,
+    args: &[String],
+    default: Option<&str>,
+    stdin_is_terminal: bool,
+    stdout_is_terminal: bool,
+) -> Option<(DefaultCommandMode, Vec<String>)> {
+    if !args.is_empty() {
+        return None;
+    }
+    let default = default?;
+    let mode = if stdin_is_terminal && stdout_is_terminal {
+        DefaultCommandMode::Tui
+    } else {
+        DefaultCommandMode::Cli
+    };
+    let mut invocation = vec![program.to_string(), default.to_string()];
+    if mode == DefaultCommandMode::Tui {
+        invocation.push("--tui".into());
+    }
+    Some((mode, invocation))
 }
 
 /// 显式指定后端运行注册表
@@ -363,7 +438,11 @@ fn into_registry_with_policy(
     registry: Registry,
     policy: std::sync::Arc<dyn lilyco_core::safety::SafetyPolicy>,
 ) -> Registry {
+    let default_command = registry.default_command().map(str::to_string);
     let mut out = Registry::new().with_policy(policy);
+    if let Some(default_command) = default_command {
+        out = out.with_default_command(default_command);
+    }
     for command in registry.iter() {
         if command.handler.is_none() {
             eprintln!("跳过无 handler 的命令 `{}`", command.name);
@@ -465,9 +544,15 @@ fn run_ultra() {
 #[cfg(feature = "tui")]
 fn run_tui<A: App + Send + 'static>() -> std::io::Result<()> {
     let schema = A::schema();
+    let (action_tx, action_rx) = std::sync::mpsc::channel::<UiAction>();
     let mut handlers = std::collections::HashMap::new();
-    handlers.insert(schema.name.clone(), build_handler::<A>());
-    let mut app = lilyco_tui::TuiApp::new(&schema);
+    handlers.insert(
+        schema.name.clone(),
+        build_handler_with_actions::<A>(Some(action_rx)),
+    );
+    let mut app = lilyco_tui::TuiApp::new(&schema)
+        .with_views(A::views())
+        .with_action_sender(action_tx);
     run_tui_event_loop(&mut app, &handlers)
 }
 
@@ -475,6 +560,22 @@ fn run_tui<A: App + Send + 'static>() -> std::io::Result<()> {
 #[cfg(feature = "tui")]
 fn run_tui_registry_impl(app_name: &str, registry: &Registry) -> std::io::Result<()> {
     let (mut app, handlers) = build_multi_tui(app_name, registry)?;
+    run_tui_event_loop(&mut app, &handlers)
+}
+
+/// 无参数启动：TUI 选择页直接高亮默认命令
+#[cfg(feature = "tui")]
+fn run_tui_registry_impl_with_default(
+    app_name: &str,
+    registry: &Registry,
+    default: Option<&str>,
+) -> std::io::Result<()> {
+    let (mut app, handlers) = build_multi_tui(app_name, registry)?;
+    if let (Some(default), Some(commands)) = (default, app.commands.as_ref()) {
+        if let Some(index) = commands.iter().position(|schema| schema.name == default) {
+            app.selected_command = index;
+        }
+    }
     run_tui_event_loop(&mut app, &handlers)
 }
 
@@ -491,9 +592,14 @@ fn build_multi_tui(
     std::collections::HashMap<String, Handler>,
 )> {
     // 隐藏命令不进选择页（与 CLI help / MCP tools/list 语义一致）
-    let schemas: Vec<lilyco_core::schema::CommandSchema> =
-        registry.visible().map(|c| c.schema.clone()).collect();
-    if schemas.is_empty() {
+    let entries: Vec<(
+        lilyco_core::schema::CommandSchema,
+        Vec<lilyco_core::view::ViewSlot>,
+    )> = registry
+        .visible()
+        .map(|c| (c.schema.clone(), c.views.clone()))
+        .collect();
+    if entries.is_empty() {
         return Err(std::io::Error::other("registry has no visible commands"));
     }
 
@@ -504,7 +610,7 @@ fn build_multi_tui(
         }
     }
 
-    let app = lilyco_tui::TuiApp::new_multi(app_name, schemas);
+    let app = lilyco_tui::TuiApp::new_multi_with_views(app_name, entries);
     Ok((app, handlers))
 }
 
@@ -550,7 +656,20 @@ fn run_tui_event_loop(
                         "no handler for command `{name}`"
                     )));
                 };
-                task_state = TaskState::Running(executor::spawn(handler, args));
+                // 多命令每次运行重建通道：rx 只能移动一次，handler 又可能复用。
+                // 单命令已在 run_tui 里由 build_handler_with_actions 注入。
+                let action_rx = if app.commands.is_some() {
+                    let (action_tx, action_rx) = std::sync::mpsc::channel::<UiAction>();
+                    app.set_action_sender(Some(action_tx));
+                    Some(action_rx)
+                } else {
+                    None
+                };
+                let task = match action_rx {
+                    Some(action_rx) => executor::spawn_with_actions(handler, args, Some(action_rx)),
+                    None => executor::spawn(handler, args),
+                };
+                task_state = TaskState::Running(task);
             }
         }
 
@@ -573,6 +692,7 @@ fn run_tui_event_loop(
 
         // 4. 已离开 Running（Done / Error / 回到选择页）→ 请求取消并回收线程
         if app.state() != &AppState::Running {
+            let had_task = matches!(task_state, TaskState::Running(_));
             if let TaskState::Running(task) = &task_state {
                 task.cancel
                     .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -581,6 +701,10 @@ fn run_tui_event_loop(
                 let _ = task.handle.join();
             }
             task_state = TaskState::Idle;
+            // 只在任务真正结束后清 sender；不要清掉 run_tui 在 Form/Confirm 前注入的通道
+            if had_task {
+                app.set_action_sender(None);
+            }
         }
 
         // 5. 轮询键盘事件（Running 时短超时，持续刷新 elapsed 计时）
@@ -642,25 +766,31 @@ fn build_handler<A: App + Send + 'static>() -> Handler {
     })
 }
 
+/// 构建带动作接收端的单命令 handler。
+///
+/// 接收端在 handler 首次执行时挂到 executor 提供的 `Context` 上；
+/// 单命令 TUI 只用一次，因此 `Option` 取走后不需要再补。
+#[cfg(feature = "tui")]
+fn build_handler_with_actions<A: App + Send + 'static>(
+    actions: Option<std::sync::mpsc::Receiver<UiAction>>,
+) -> Handler {
+    let actions = Arc::new(std::sync::Mutex::new(actions));
+    let handler = build_handler::<A>();
+    Arc::new(move |ctx, args| {
+        if let Ok(mut slot) = actions.lock() {
+            if let Some(receiver) = slot.take() {
+                ctx.attach_actions(receiver);
+            }
+        }
+        handler(ctx, args)
+    })
+}
+
 /// 非阻塞排空任务进度事件灌进 TUI 状态。
 ///
 /// 与 `run_tui` 的事件循环交替运行：只消费目前已到达的进度事件，
 /// 不阻塞等待，从而保证执行期间键盘仍然可响应、可取消。
 /// spawn 保证事件流恒以 Done / Error 终态结尾。
-/// 视图组件在 TUI 里的降级文本（无可视组件层时的唯一表示）
-#[cfg(feature = "tui")]
-pub(crate) fn view_fallback_line(id: &str, component: &lilyco_core::view::Component) -> String {
-    let kind = serde_json::to_value(component)
-        .ok()
-        .and_then(|v| {
-            v.get("kind")
-                .and_then(|k| k.as_str())
-                .map(std::string::ToString::to_string)
-        })
-        .unwrap_or_else(|| "unknown".into());
-    format!("视图 {id}: {kind}")
-}
-
 #[cfg(feature = "tui")]
 fn drain_task(app: &mut lilyco_tui::TuiApp, task: &executor::Task) {
     use std::sync::mpsc::TryRecvError;
@@ -677,9 +807,9 @@ fn drain_task(app: &mut lilyco_tui::TuiApp, task: &executor::Task) {
             Ok(Progress::Telemetry { key, value }) => {
                 app.log_progress("info", format!("{key}={value}"));
             }
-            // TUI 没有富组件层：降级为一行「视图 id: kind」，不 panic、不吞事件
+            // 语义视图写入 ViewState，由渲染层画成终端组件（见 lilyco-tui::component）
             Ok(Progress::View { id, component }) => {
-                app.log_progress("info", view_fallback_line(&id, &component));
+                app.apply_view(id, component);
             }
             Ok(Progress::Done {
                 result,
@@ -736,36 +866,40 @@ mod tests {
         assert_eq!(detect_backend(&e), Backend::Mcp);
     }
 
-    /// TUI 没有富组件层：视图事件必须降级为一行文本，而不是丢掉或 panic
+    /// TUI 适配器把视图组件写入 ViewState；渲染层负责画成终端组件
     #[cfg(feature = "tui")]
     #[test]
-    fn tui_view_falls_back_to_text() {
-        use lilyco_core::view::Component;
-        let line = view_fallback_line(
+    fn tui_view_state_receives_component() {
+        use lilyco_core::view::{Component, ViewSlot};
+        let schema = lilyco_core::schema::CommandSchema {
+            name: "demo".into(),
+            about: "demo".into(),
+            args: vec![],
+            subcommands: vec![],
+            safety: lilyco_core::safety::SafetyTier::ReadOnly,
+        };
+        let mut app = lilyco_tui::TuiApp::new(&schema)
+            .with_views(vec![ViewSlot::new("job").title("任务").kind("progress")]);
+        app.apply_view(
             "job",
-            &Component::Progress {
-                label: None,
+            Component::Progress {
+                label: Some("处理中".into()),
                 current: Some(1),
                 total: Some(2),
             },
         );
-        assert_eq!(line, "视图 job: progress");
-        let line = view_fallback_line(
-            "t",
-            &Component::Table {
-                caption: None,
-                columns: vec![],
-                rows: vec![],
-                sortable: false,
-            },
-        );
-        assert_eq!(line, "视图 t: table");
+        assert_eq!(app.view.component_count(), 1);
+        assert_eq!(app.view.slots().len(), 1);
+        assert!(matches!(
+            app.view.get("job"),
+            Some(Component::Progress { .. })
+        ));
     }
 
-    /// 端到端：drain_task 收到 Progress::View 后必须进 TUI 日志，且不吞掉 Done
+    /// 端到端：drain_task 收到 Progress::View 后写入 ViewState，且不吞掉 Done
     #[cfg(feature = "tui")]
     #[test]
-    fn drain_task_turns_view_into_log_line() {
+    fn drain_task_updates_view_state() {
         use std::sync::atomic::AtomicBool;
         use std::sync::mpsc;
         use std::sync::Arc;
@@ -803,12 +937,11 @@ mod tests {
         drain_task(&mut app, &task);
 
         assert!(
-            app.form
-                .progress_log
-                .iter()
-                .any(|l| l.contains("视图 job: progress")),
-            "TUI 日志里必须有降级行，实际: {:?}",
-            app.form.progress_log
+            matches!(
+                app.view.get("job"),
+                Some(lilyco_core::view::Component::Progress { .. })
+            ),
+            "Progress::View 必须写入 ViewState"
         );
         assert_eq!(*app.state(), lilyco_tui::AppState::Done);
     }
@@ -1309,5 +1442,94 @@ mod tests {
         let cont = app.handle_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
         assert!(!cont, "Esc 应要求事件循环退出");
         assert!(app.should_quit);
+    }
+
+    /// 单命令 handler 的反向动作通道：App::run 里 poll 到 Send("你好")
+    #[cfg(feature = "tui")]
+    mod action_echo {
+        use crate::__core::error::AppError;
+        use crate::__core::schema::CommandSchema;
+        use crate::__core::{App, Context, UiAction};
+
+        pub struct Echo;
+
+        impl App for Echo {
+            fn schema() -> CommandSchema {
+                CommandSchema {
+                    name: "echo_action".into(),
+                    about: "动作回传测试".into(),
+                    args: vec![],
+                    subcommands: vec![],
+                    safety: crate::__core::safety::SafetyTier::ReadOnly,
+                }
+            }
+
+            fn from_args(
+                _args: &std::collections::HashMap<String, serde_json::Value>,
+            ) -> Result<Self, AppError> {
+                Ok(Echo)
+            }
+
+            fn run(&self, ctx: &Context) -> Result<serde_json::Value, AppError> {
+                let mut received = None;
+                for _ in 0..200 {
+                    match ctx.poll_action() {
+                        Some(UiAction::Send(text)) => {
+                            received = Some(text);
+                            break;
+                        }
+                        Some(_) => break,
+                        None => std::thread::sleep(std::time::Duration::from_millis(5)),
+                    }
+                }
+                Ok(serde_json::json!({ "send": received }))
+            }
+        }
+    }
+
+    #[cfg(feature = "tui")]
+    #[test]
+    fn build_handler_with_actions_delivers_ui_action() {
+        use crate::__core::action::UiAction;
+
+        let (action_tx, action_rx) = std::sync::mpsc::channel::<UiAction>();
+        let handler = build_handler_with_actions::<action_echo::Echo>(Some(action_rx));
+        let task = executor::spawn(handler, serde_json::json!({}));
+        action_tx
+            .send(UiAction::Send("你好".into()))
+            .expect("send action");
+        let result = task.handle.join().expect("join").expect("result");
+        assert_eq!(result["send"], "你好");
+    }
+
+    #[test]
+    fn default_command_uses_tui_when_stdin_stdout_are_terminals() {
+        let (mode, invocation) =
+            default_command_invocation("lilyco-qq", &[], Some("chat"), true, true)
+                .expect("no args + default command");
+        assert_eq!(mode, DefaultCommandMode::Tui);
+        assert_eq!(invocation, vec!["lilyco-qq", "chat", "--tui"]);
+    }
+
+    #[test]
+    fn default_command_uses_cli_when_not_a_terminal() {
+        let (mode, invocation) =
+            default_command_invocation("lilyco-qq", &[], Some("chat"), false, false)
+                .expect("no args + default command");
+        assert_eq!(mode, DefaultCommandMode::Cli);
+        assert_eq!(invocation, vec!["lilyco-qq", "chat"]);
+    }
+
+    #[test]
+    fn explicit_args_and_missing_default_disable_the_shortcut() {
+        let args = vec!["--help".to_string()];
+        assert!(
+            default_command_invocation("lilyco-qq", &args, Some("chat"), true, true).is_none(),
+            "显式参数必须优先"
+        );
+        assert!(
+            default_command_invocation("lilyco-qq", &[], None, true, true).is_none(),
+            "没有 default_command 时不应改写参数"
+        );
     }
 }
