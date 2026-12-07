@@ -2,6 +2,7 @@
 
 mod downloads;
 mod proxy;
+mod referral;
 mod seo;
 
 use std::sync::Arc;
@@ -196,6 +197,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
     let api_and_ai = Router::new()
         .merge(studio_router())
         .merge(crate::admin_routes::router())
+        .merge(referral::router())
         .route("/api/health", get(api_health))
         .route(
             "/api/announcements",

@@ -151,7 +151,7 @@ impl PortalDb {
         })
     }
 
-    pub(super) async fn studio_find_user(&self, username: &str) -> Result<StudioUser, DbError> {
+    pub(crate) async fn studio_find_user(&self, username: &str) -> Result<StudioUser, DbError> {
         let mut rows = self
             .conn
             .query(

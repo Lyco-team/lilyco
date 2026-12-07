@@ -20,72 +20,135 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-rail: var(--rail);
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
 }
 
+/* 对标 moji.lilyco42.top 的克制中性灰双主题体系 */
 :root {
-  --background: #ffffff;
-  --foreground: #09090b;
+  --background: #f7f7f8;
+  --rail: #ffffff;
+  --foreground: #141416;
   --card: #ffffff;
-  --card-foreground: #09090b;
+  --card-foreground: #141416;
   --popover: #ffffff;
-  --popover-foreground: #09090b;
-  --primary: #09090b;
+  --popover-foreground: #141416;
+  --primary: #141416;
   --primary-foreground: #fafafa;
-  --secondary: #f4f4f5;
+  --secondary: #efeff1;
   --secondary-foreground: #18181b;
-  --muted: #f4f4f5;
-  --muted-foreground: #71717a;
-  --accent: #f4f4f5;
-  --accent-foreground: #18181b;
-  --destructive: #ef4444;
+  --muted: #f0f0f2;
+  --muted-foreground: #686872;
+  --accent: #ececef;
+  --accent-foreground: #141416;
+  --destructive: #dc2626;
   --destructive-foreground: #fafafa;
   --border: #e4e4e7;
-  --input: #e4e4e7;
+  --input: #dcdce0;
   --ring: #18181b;
 }
 
 .dark {
-  --background: #09090b;
-  --foreground: #fafafa;
-  --card: #111114;
-  --card-foreground: #fafafa;
-  --popover: #111114;
-  --popover-foreground: #fafafa;
-  --primary: #fafafa;
-  --primary-foreground: #09090b;
-  --secondary: #1f1f24;
-  --secondary-foreground: #fafafa;
-  --muted: #1f1f24;
-  --muted-foreground: #a1a1aa;
-  --accent: #1f1f24;
-  --accent-foreground: #fafafa;
-  --destructive: #dc2626;
+  --background: #212121;
+  --rail: #171717;
+  --foreground: #ececec;
+  --card: #262626;
+  --card-foreground: #ececec;
+  --popover: #1c1c1c;
+  --popover-foreground: #ececec;
+  --primary: #ececec;
+  --primary-foreground: #0d0d0d;
+  --secondary: #2f2f2f;
+  --secondary-foreground: #ececec;
+  --muted: #2a2a2a;
+  --muted-foreground: #a3a3a3;
+  --accent: #303030;
+  --accent-foreground: #ececec;
+  --destructive: #ef4444;
   --destructive-foreground: #fafafa;
-  --border: #27272a;
-  --input: #27272a;
+  --border: #363636;
+  --input: #3f3f3f;
   --ring: #d4d4d8;
 }
 
 * {
   border-color: var(--border);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128, 128, 128, 0.35) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.32);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 128, 0.5);
+  background-clip: content-box;
+}
+
+html,
+body {
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: "Inter", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* 移动端输入防 iOS 自动缩放 */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-rise {
+  animation: rise 200ms ease both;
 }
 
 @keyframes card-sheen {
   0% {
     transform: translateX(-140%) skewX(-24deg);
   }
-  55%, 100% {
+  55%,
+  100% {
     transform: translateX(240%) skewX(-24deg);
   }
 }
 
 .animate-card-sheen {
   animation: card-sheen 4.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-card-sheen {
+    animation: none;
+  }
 }

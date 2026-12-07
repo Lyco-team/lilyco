@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Activity, ArrowUpRight, BarChart3, Database, Globe, LayoutGrid, Package, RefreshCw, Users, Wallet } from "lucide-react";
+import { Activity, ArrowUpRight, BarChart3, Database, Globe, LayoutGrid, Package, RefreshCw, Share2, Users, Wallet } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiFetch, type MeResponse } from "../lib/api";
+import { AdminReferralsTab } from "../components/AdminReferralsTab";
 import { AdminUsersTab } from "../components/AdminUsersTab";
 import { AdminAnalyticsPage } from "./AdminAnalyticsPage";
 import "./operations.css";
@@ -40,6 +41,7 @@ const SECTIONS = [
   { id: "system", label: "系统", icon: Database },
   { id: "regions", label: "地区", icon: Globe },
   { id: "downloads", label: "下载分析", icon: BarChart3 },
+  { id: "referrals", label: "分销返佣", icon: Share2 },
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
 
@@ -278,6 +280,7 @@ export function OperationsPage({ me, onNeedAuth }: { me: MeResponse | null; onNe
           {section === "regions" && <><p className="ops-muted">{data.system.region_enabled ? <>按连接来源估算国家或地区，仅保存地区代码。 <a className="underline" href="https://db-ip.com/">IP Geolocation by DB-IP</a></> : "地区数据库未启用，访问归属记为未知。"}</p>
             <BreakdownList title="访问国家和地区" items={data.activity.regions} label={(key) => key === "unknown" ? "未知" : (regionLabel.of(key) ?? key)} /></>}
           {section === "downloads" && <AdminAnalyticsPage me={me} onNeedAuth={onNeedAuth} initialTab="analytics" />}
+          {section === "referrals" && <AdminReferralsTab />}
         </>}
       </section>
     </>}

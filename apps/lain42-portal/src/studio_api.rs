@@ -32,6 +32,8 @@ struct AuthReq {
     password: String,
     #[serde(default)]
     email: String,
+    #[serde(default)]
+    invite_code: String,
 }
 
 #[derive(Deserialize)]
@@ -313,13 +315,23 @@ async fn register(
         .studio_register(username, &pw_hash, req.email.trim())
         .await
         .map_err(|e| err(StatusCode::BAD_REQUEST, e.to_string()))?;
+    let _ = st.db.ensure_referral_profile(user.id, &user.username).await;
+    let referrer_bound = if !req.invite_code.trim().is_empty() {
+        st.db
+            .bind_referrer(user.id, &user.username, &req.invite_code)
+            .await
+            .ok()
+    } else {
+        None
+    };
     let now = lilyco_license::current_unix_secs();
     let token = sign_token(&st.license_secret, &format!("{}|{now}", user.username));
     Ok(Json(json!({
         "ok": true,
         "account_id": user.id,
         "username": user.username,
-        "token": token
+        "token": token,
+        "referrer_bound": referrer_bound
     })))
 }
 
@@ -409,13 +421,31 @@ async fn points_purchase(
             "校园跑权益由主站发放，请前往 https://lain42.top/shop 购买",
         ));
     }
-    let (_name, points_price, _cny, prefix) = find_product_in_catalog(&req.product)
+    let (_name, points_price, price_cny, prefix) = find_product_in_catalog(&req.product)
         .ok_or_else(|| err(StatusCode::BAD_REQUEST, format!("未知商品: {}", req.product)))?;
     let res = st
         .db
         .studio_purchase_with_points(&username, &req.product, points_price, &prefix)
         .await
         .map_err(|e| err(StatusCode::BAD_REQUEST, e.to_string()))?;
+    // 实付 VPN/会员订单自动幂等结算分销返佣（仅限不可复制实付商品，杜绝赠送积分套利）
+    if crate::db::PortalDb::is_non_replicable_product(&req.product) {
+        if let (Ok(buyer), Some(order_no)) = (
+            st.db.studio_find_user(&username).await,
+            res.pointer("/order/order_no").and_then(Value::as_str),
+        ) {
+            let paid_cents = (price_cny * 100.0).round() as i64;
+            let _ = st
+                .db
+                .settle_referral_commission(crate::db::referral::CommissionInput {
+                    order_no: order_no.to_string(),
+                    buyer_user_id: buyer.id,
+                    product_code: req.product.clone(),
+                    paid_amount_cents: paid_cents,
+                })
+                .await;
+        }
+    }
     Ok(Json(res))
 }
 

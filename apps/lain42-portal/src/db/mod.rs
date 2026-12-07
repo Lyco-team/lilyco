@@ -13,6 +13,7 @@ use turso::{Builder, Connection, Database, Value};
 
 mod admin;
 mod downloads;
+pub(crate) mod referral;
 mod studio;
 
 #[path = "../admin_analytics.rs"]
@@ -188,6 +189,7 @@ impl PortalDb {
         };
         store.init_schema().await?;
         store.init_studio_schema().await?;
+        store.init_referral_schema().await?;
         store.init_admin_analytics().await?;
         store.seed_if_empty().await?;
         Ok(store)

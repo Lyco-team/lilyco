@@ -2,10 +2,13 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   ArrowUpRight,
+  BookOpen,
   Cpu,
+  Crown,
   Download,
   Globe,
   Megaphone,
+  Music,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
@@ -60,20 +63,40 @@ export function HomePage({ onNavigate }: HomePageProps) {
               款自研与高星开源软件免费高速下载。
             </p>
             <div className="flex flex-wrap gap-2.5 pt-1">
-              <Button variant="emerald" onClick={() => onNavigate("vpn")}>
-                <Globe className="h-4 w-4" /> 代理专线 (¥15 / ¥30)
+              <Button variant="emerald" className="min-h-11" onClick={() => onNavigate("membership")}>
+                <Crown className="h-4 w-4" /> 会员与 64 分成推广
               </Button>
-              <Button variant="default" onClick={() => onNavigate("shop")}>
+              <Button variant="default" className="min-h-11" onClick={() => onNavigate("vpn")}>
+                <Globe className="h-4 w-4" /> 极速专线 (¥15 / ¥30)
+              </Button>
+              <Button variant="outline" className="min-h-11" onClick={() => onNavigate("shop")}>
                 <ShoppingBag className="h-4 w-4" /> 商城与积分充值
               </Button>
-              <Button variant="outline" onClick={() => onNavigate("downloads")}>
+              <Button variant="outline" className="min-h-11" onClick={() => onNavigate("downloads")}>
                 <Download className="h-4 w-4" /> 免费下载中心 ({dlTotal})
               </Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
+              <span>会员免费生态福利：</span>
               <a
-                href="https://lain42.top/"
-                className="inline-flex h-9 items-center gap-1 rounded-md border border-input px-3 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+                href="https://moji.lilyco42.top"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-full border bg-background/80 px-2.5 py-1 text-foreground hover:border-emerald-500/50 transition-colors"
               >
-                返回经典版 lain42.top <ArrowUpRight className="h-3.5 w-3.5" />
+                <BookOpen className="h-3.5 w-3.5 text-emerald-500" />
+                Moji 免费漫画
+                <ArrowUpRight className="h-3 w-3 opacity-60" />
+              </a>
+              <a
+                href="https://lain42.top/lyco-music/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-full border bg-background/80 px-2.5 py-1 text-foreground hover:border-emerald-500/50 transition-colors"
+              >
+                <Music className="h-3.5 w-3.5 text-emerald-500" />
+                Lyco Music 无损音乐
+                <ArrowUpRight className="h-3 w-3 opacity-60" />
               </a>
             </div>
           </div>

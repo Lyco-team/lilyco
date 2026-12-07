@@ -2,6 +2,7 @@
 
 mod admin_routes;
 mod db;
+mod membership;
 mod mirror;
 mod proxy_health;
 mod routes;
@@ -669,5 +670,187 @@ mod tests {
         )
         .unwrap();
         assert!(mcp_body.contains("wb-cn:deepseek-v3.2"));
+    }
+
+    #[tokio::test]
+    async fn referral_membership_tiered_commissions_e2e() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("referral-e2e.db");
+        let db = PortalDb::open(db_path.to_str().unwrap()).await.unwrap();
+        let state = Arc::new(AppState {
+            db: db.clone(),
+            env_name: "test".to_string(),
+            license_secret: "unit-test-secret".to_string(),
+            admin_secret: Some("unit-test-admin-secret".to_string()),
+            static_dir: None,
+            pay_config_dir: None,
+        });
+        let app = build_router(state);
+
+        // 1. Public membership plans & ecosystem perks
+        let plans_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/membership/plans")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(plans_resp.status(), StatusCode::OK);
+        let plans: serde_json::Value =
+            serde_json::from_slice(&plans_resp.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
+        assert_eq!(plans["ok"], true);
+        assert_eq!(plans["config"]["tiers"].as_array().unwrap().len(), 3);
+
+        // 2. Register promoter alice_ref
+        let reg_alice = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/studio/api/register")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        r#"{"username":"alice_ref","password":"password123","email":"alice@test.local"}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(reg_alice.status(), StatusCode::OK);
+        let alice_body: serde_json::Value =
+            serde_json::from_slice(&reg_alice.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
+        let alice_tok = alice_body["token"].as_str().unwrap().to_string();
+
+        let ref_me = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/referral/me")
+                    .header("authorization", format!("Bearer {alice_tok}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let ref_me_status = ref_me.status();
+        let ref_me_bytes = ref_me.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(
+            ref_me_status,
+            StatusCode::OK,
+            "GET /api/referral/me failed: {}",
+            String::from_utf8_lossy(&ref_me_bytes)
+        );
+        let ref_me_body: serde_json::Value = serde_json::from_slice(&ref_me_bytes).unwrap();
+        let invite_code = ref_me_body["dashboard"]["profile"]["invite_code"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        // 3. Anti-self-referral check
+        let self_bind = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/referral/bind")
+                    .header("authorization", format!("Bearer {alice_tok}"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(format!(r#"{{"invite_code":"{invite_code}"}}"#)))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(self_bind.status(), StatusCode::BAD_REQUEST);
+
+        // 4. Register buyer bob_buyer with alice's invite code
+        let reg_bob = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/studio/api/register")
+                    .header("content-type", "application/json")
+                    .body(Body::from(format!(
+                        r#"{{"username":"bob_buyer","password":"password123","email":"bob@test.local","invite_code":"{invite_code}"}}"#
+                    )))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(reg_bob.status(), StatusCode::OK);
+        let bob_body: serde_json::Value =
+            serde_json::from_slice(&reg_bob.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
+        assert_eq!(bob_body["referrer_bound"], "alice_ref");
+        let bob_tok = bob_body["token"].as_str().unwrap().to_string();
+
+        // 5. Credit bob with paid points and purchase Plus (91分), Pro (82分), Ultra (64分)
+        db.admin_adjust_points("bob_buyer", 5000, 0).await.unwrap();
+        for product in ["proxy_1m", "proxy_1m_220g", "proxy_pro_1m"] {
+            let buy_resp = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method("POST")
+                        .uri("/studio/api/points/purchase")
+                        .header("authorization", format!("Bearer {bob_tok}"))
+                        .header("content-type", "application/json")
+                        .body(Body::from(format!(r#"{{"product":"{product}"}}"#)))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(buy_resp.status(), StatusCode::OK);
+        }
+
+        // 1500*10% (150) + 3000*20% (600) + 12000*40% (4800) = 5550 cents
+        let ref_after = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/referral/me")
+                    .header("authorization", format!("Bearer {alice_tok}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let ref_after_body: serde_json::Value =
+            serde_json::from_slice(&ref_after.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
+        assert_eq!(ref_after_body["dashboard"]["invited_count"], 1);
+        assert_eq!(
+            ref_after_body["dashboard"]["profile"]["commission_balance_cents"],
+            5550
+        );
+        assert_eq!(
+            ref_after_body["dashboard"]["profile"]["total_earned_cents"],
+            5550
+        );
+
+        // 6. Convert 1000 cents (¥10) to 100 paid points
+        let payout_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/referral/payout")
+                    .header("authorization", format!("Bearer {alice_tok}"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        r#"{"amount_cents":1000,"payout_method":"points","payout_account":""}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(payout_resp.status(), StatusCode::OK);
+        let alice_user = db.studio_find_user("alice_ref").await.unwrap();
+        assert_eq!(alice_user.points_balance, 100);
     }
 }

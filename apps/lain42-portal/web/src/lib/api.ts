@@ -150,6 +150,139 @@ export interface OrderRecord {
 
 const TOKEN_KEY = import.meta.env.VITE_TOKEN_KEY || "lain42_studio_token";
 const ADMIN_TOKEN_KEY = TOKEN_KEY + "_admin";
+const INVITE_REF_KEY = "lain42_pending_ref";
+
+export interface PayoutRule {
+  min_payout_cents: number;
+  points_per_yuan: number;
+  share_base_url: string;
+}
+
+export interface TierSpec {
+  id: "plus" | "pro" | "ultra" | string;
+  name: string;
+  badge: string;
+  split_label: string;
+  commission_bps: number;
+  platform_bps: number;
+  monthly_price_cny: number;
+  recommended_product: string;
+  product_codes: string[];
+  highlights: string[];
+}
+
+export interface PerkSpec {
+  id: string;
+  title: string;
+  subtitle: string;
+  url: string;
+  min_tier: string;
+  badge: string;
+  external: boolean;
+}
+
+export interface MembershipConfig {
+  payout: PayoutRule;
+  tiers: TierSpec[];
+  perks: PerkSpec[];
+}
+
+export interface ReferralProfile {
+  user_id: number;
+  invite_code: string;
+  referrer_user_id: number | null;
+  commission_balance_cents: number;
+  total_earned_cents: number;
+  total_withdrawn_cents: number;
+  created_unix: number;
+}
+
+export interface InvitedUserSummary {
+  username: string;
+  joined_unix: number;
+  orders_count: number;
+  commission_cents: number;
+}
+
+export interface ReferralCommission {
+  id: number;
+  order_no: string;
+  referrer_user_id: number;
+  buyer_user_id: number;
+  buyer_username: string;
+  product_code: string;
+  membership_tier: string;
+  order_amount_cents: number;
+  commission_bps: number;
+  commission_cents: number;
+  status: string;
+  created_unix: number;
+}
+
+export interface ReferralPayout {
+  id: number;
+  user_id: number;
+  username: string;
+  amount_cents: number;
+  payout_method: string;
+  payout_account: string;
+  status: string;
+  admin_note: string;
+  created_unix: number;
+  updated_unix: number;
+}
+
+export interface ReferralDashboard {
+  username: string;
+  membership_tier: "free" | "plus" | "pro" | "ultra" | string;
+  active_products: string[];
+  profile: ReferralProfile;
+  share_url: string;
+  referrer_username: string | null;
+  invited_count: number;
+  invited_users: InvitedUserSummary[];
+  commissions: ReferralCommission[];
+  payouts: ReferralPayout[];
+}
+
+export interface AdminReferralOverview {
+  total_promoters: number;
+  total_bound_users: number;
+  total_commission_cents: number;
+  pending_payout_cents: number;
+  recent_commissions: ReferralCommission[];
+  payouts: ReferralPayout[];
+}
+
+export function captureInviteCodeFromUrl(): string {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const ref = (params.get("ref") || params.get("invite") || "").trim().toUpperCase();
+    if (ref.length >= 4 && ref.length <= 32) {
+      localStorage.setItem(INVITE_REF_KEY, ref);
+      return ref;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return getSavedInviteCode();
+}
+
+export function getSavedInviteCode(): string {
+  try {
+    return localStorage.getItem(INVITE_REF_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function clearSavedInviteCode(): void {
+  try {
+    localStorage.removeItem(INVITE_REF_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 export function getToken(): string {
   return localStorage.getItem(TOKEN_KEY) || "";
@@ -168,8 +301,13 @@ export function poolApiPath(path: string): string {
 export function setToken(token: string, adminToken?: string): void {
   if (token) localStorage.setItem(TOKEN_KEY, token);
   else localStorage.removeItem(TOKEN_KEY);
-  if (token && adminToken) sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
-  else sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+  if (token && adminToken) {
+    localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
+    sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
+  } else {
+    localStorage.removeItem(ADMIN_TOKEN_KEY);
+    sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+  }
 }
 
 export async function apiFetch<T>(
@@ -185,7 +323,9 @@ export async function apiFetch<T>(
     headers["Authorization"] = `Bearer ${tok}`;
   }
   if (path.startsWith("/api/admin/") || path === "/studio/api/me") {
-    const adminToken = sessionStorage.getItem(ADMIN_TOKEN_KEY);
+    const adminToken =
+      localStorage.getItem(ADMIN_TOKEN_KEY) ||
+      sessionStorage.getItem(ADMIN_TOKEN_KEY);
     if (adminToken) headers["X-Admin-Session"] = adminToken;
   }
   const resp = await fetch(path, { ...options, headers });

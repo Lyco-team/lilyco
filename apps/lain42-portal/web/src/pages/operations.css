@@ -1,12 +1,12 @@
 .operations {
-  --ops-canvas:#f6f7f9; --ops-surface:#fff; --ops-secondary:#f1f3f5; --ops-line:#e0e3e8;
-  --ops-control:#7d8794; --ops-ink:#16191d; --ops-muted:#5f6b7a; --ops-accent:#2563eb; --ops-on-accent:#fff;
+  --ops-canvas:var(--background); --ops-surface:var(--card); --ops-secondary:var(--muted); --ops-line:var(--border);
+  --ops-control:var(--input); --ops-ink:var(--foreground); --ops-muted:var(--muted-foreground); --ops-accent:#10b981; --ops-on-accent:#ffffff;
   color:var(--ops-ink); background:var(--ops-canvas); border:1px solid var(--ops-line); border-radius:12px;
   padding:clamp(12px,2.5vw,28px); min-width:0;
 }
 .dark .operations {
-  --ops-canvas:#0d1014; --ops-surface:#151a20; --ops-secondary:#1b2128; --ops-line:#28313b;
-  --ops-control:#5f6d7c; --ops-ink:#e7eaee; --ops-muted:#9aa6b4; --ops-accent:#6ea1ff; --ops-on-accent:#0b1220;
+  --ops-canvas:var(--background); --ops-surface:var(--card); --ops-secondary:var(--secondary); --ops-line:var(--border);
+  --ops-control:var(--input); --ops-ink:var(--foreground); --ops-muted:var(--muted-foreground); --ops-accent:#34d399; --ops-on-accent:#0d0d0d;
 }
 .operations h1 { font-size:clamp(1.45rem,3vw,2.05rem); line-height:1.25; font-weight:720; }
 .operations h2 { font-size:1rem; line-height:1.45; font-weight:650; }
