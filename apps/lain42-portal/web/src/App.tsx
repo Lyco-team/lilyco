@@ -32,6 +32,7 @@ import {
   type MeResponse,
 } from "./lib/api";
 import { useTheme } from "./lib/theme";
+import { useI18n } from "./lib/i18n";
 import { Badge, Button } from "./components/ui/primitives";
 
 const HomePage = lazy(() =>
@@ -148,6 +149,7 @@ export function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const theme = useTheme();
+  const i18n = useI18n();
   const [me, setMe] = useState<MeResponse | null>(null);
   const lastTracked = useRef<string | undefined>(undefined);
 
@@ -185,8 +187,15 @@ export function App() {
 
   useEffect(() => {
     const onPop = () => setTab(pathToTab(window.location.pathname));
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMoreOpen(false);
+    };
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   function navigate(nextTab: string) {
@@ -229,7 +238,7 @@ export function App() {
                 </Badge>
               </div>
               <div className="text-[11px] text-muted-foreground">
-                极速专线 · 会员生态
+                {i18n.t("brand.subtitle")}
               </div>
             </div>
           )}
@@ -245,18 +254,20 @@ export function App() {
             <div key={grp.id} className="space-y-1">
               {!collapsed && (
                 <div className="px-3 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground/80">
-                  {grp.label}
+                  {i18n.t(`group.${grp.id}`, grp.label)}
                 </div>
               )}
               {items.map((item) => {
                 const active = tab === item.id;
+                const labelText = i18n.t(`nav.${item.id}`, item.label);
                 return (
                   <button
                     key={item.id}
                     type="button"
+                    aria-current={active ? "page" : undefined}
                     onClick={() => navigate(item.id)}
-                    title={collapsed ? item.label : undefined}
-                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                    title={collapsed ? labelText : undefined}
+                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       active
                         ? "bg-accent text-foreground shadow-2xs"
                         : "text-muted-foreground hover:bg-accent/70 hover:text-foreground"
@@ -266,7 +277,7 @@ export function App() {
                       <span className={active ? "text-emerald-500" : ""}>
                         {item.icon}
                       </span>
-                      {!collapsed && <span className="truncate">{item.label}</span>}
+                      {!collapsed && <span className="truncate">{labelText}</span>}
                     </span>
                     {!collapsed && item.badge && (
                       <span className="shrink-0 rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
@@ -329,6 +340,12 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:text-primary-foreground"
+      >
+        {i18n.t("skip.content")}
+      </a>
       {/* Desktop Sidebar */}
       <aside
         className={`hidden md:flex flex-col border-r shrink-0 transition-all duration-200 sticky top-0 h-screen ${
@@ -340,7 +357,12 @@ export function App() {
 
       {/* Mobile Bottom Sheet ("更多") */}
       {mobileMoreOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex flex-col justify-end">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={i18n.t("mobile.sheet.title")}
+          className="fixed inset-0 z-50 md:hidden flex flex-col justify-end"
+        >
           <div
             className="fixed inset-0 bg-black/55 backdrop-blur-xs"
             onClick={() => setMobileMoreOpen(false)}
@@ -433,19 +455,38 @@ export function App() {
                 </div>
               </div>
 
-              {/* 主题切换（移动端放进底部面板避免顶栏拥挤） */}
-              <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2">
-                <span className="text-sm text-muted-foreground">外观主题</span>
-                <select
-                  aria-label="移动端主题"
-                  className="min-h-11 rounded-lg border border-border bg-background px-3 text-base text-foreground"
-                  value={theme.mode}
-                  onChange={(event) => theme.select(event.target.value)}
-                >
-                  <option value="system">跟随系统</option>
-                  <option value="light">浅色</option>
-                  <option value="dark">深色</option>
-                </select>
+              {/* 主题与语言切换（移动端放进底部面板避免顶栏拥挤） */}
+              <div className="grid grid-cols-1 gap-2">
+                <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2">
+                  <span className="text-sm text-muted-foreground">
+                    {i18n.t("mobile.appearance")}
+                  </span>
+                  <select
+                    aria-label={i18n.t("mobile.appearance")}
+                    className="min-h-11 rounded-lg border border-border bg-background px-3 text-base text-foreground"
+                    value={theme.mode}
+                    onChange={(event) => theme.select(event.target.value)}
+                  >
+                    <option value="system">{i18n.t("theme.system")}</option>
+                    <option value="light">{i18n.t("theme.light")}</option>
+                    <option value="dark">{i18n.t("theme.dark")}</option>
+                  </select>
+                </div>
+                <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2">
+                  <span className="text-sm text-muted-foreground">
+                    {i18n.t("mobile.language")}
+                  </span>
+                  <select
+                    aria-label={i18n.t("mobile.language")}
+                    className="min-h-11 rounded-lg border border-border bg-background px-3 text-base text-foreground"
+                    value={i18n.mode}
+                    onChange={(event) => i18n.select(event.target.value)}
+                  >
+                    <option value="system">{i18n.t("lang.system")}</option>
+                    <option value="zh">{i18n.t("lang.zh")}</option>
+                    <option value="en">{i18n.t("lang.en")}</option>
+                  </select>
+                </div>
               </div>
             </div>
           </div>
@@ -483,7 +524,9 @@ export function App() {
                 Lain42
               </span>
               <span className="text-muted-foreground hidden sm:inline">/</span>
-              <span className="truncate font-semibold">{activeNav.label}</span>
+              <span className="truncate font-semibold">
+                {i18n.t(`nav.${activeNav.id}`, activeNav.label)}
+              </span>
             </div>
           </div>
 
@@ -518,20 +561,35 @@ export function App() {
             )}
 
             <select
+              aria-label="Language"
+              className="hidden sm:block h-9 shrink-0 rounded-md border border-border bg-card px-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              value={i18n.mode}
+              onChange={(event) => i18n.select(event.target.value)}
+            >
+              <option value="system">{i18n.t("lang.system")}</option>
+              <option value="zh">{i18n.t("lang.zh")}</option>
+              <option value="en">{i18n.t("lang.en")}</option>
+            </select>
+
+            <select
               aria-label="主题"
               className="hidden sm:block h-9 shrink-0 rounded-md border border-border bg-card px-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               value={theme.mode}
               onChange={(event) => theme.select(event.target.value)}
             >
-              <option value="system">跟随系统</option>
-              <option value="light">浅色</option>
-              <option value="dark">深色</option>
+              <option value="system">{i18n.t("theme.system")}</option>
+              <option value="light">{i18n.t("theme.light")}</option>
+              <option value="dark">{i18n.t("theme.dark")}</option>
             </select>
           </div>
         </header>
 
         {/* Main Content */}
-        <main className="flex-1 p-3 sm:p-4 lg:p-6 pb-24 md:pb-6 max-w-6xl w-full mx-auto min-w-0 animate-rise">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 p-3 sm:p-4 lg:p-6 pb-24 md:pb-6 max-w-6xl w-full mx-auto min-w-0 animate-rise focus:outline-none"
+        >
           <Suspense
             fallback={
               <div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
@@ -646,6 +704,7 @@ export function App() {
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? "page" : undefined}
                 onClick={() => navigate(item.id)}
                 className={`flex flex-col items-center justify-center gap-0.5 min-h-11 text-[11px] font-medium transition-colors cursor-pointer ${
                   active
@@ -655,7 +714,7 @@ export function App() {
               >
                 {item.icon}
                 <span className="truncate max-w-full px-0.5">
-                  {item.shortLabel || item.label}
+                  {i18n.t(`nav.${item.id}.short`, item.shortLabel || item.label)}
                 </span>
               </button>
             );
@@ -670,7 +729,7 @@ export function App() {
             }`}
           >
             <Grid2x2 className="h-4 w-4" />
-            <span>更多</span>
+            <span>{i18n.t("nav.more")}</span>
           </button>
         </div>
       </nav>

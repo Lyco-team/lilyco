@@ -11,7 +11,12 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { apiFetch, type MeResponse } from "../lib/api";
+import {
+  apiFetch,
+  clearSavedInviteCode,
+  getSavedInviteCode,
+  type MeResponse,
+} from "../lib/api";
 import { Badge, Button } from "./ui/primitives";
 import { type CardTier, MembershipCard } from "./MembershipCard";
 
@@ -132,6 +137,7 @@ export function CardCheckoutDrawer({
     initialCode || cfg.options[0].code
   );
   const [busy, setBusy] = useState<string>("");
+  const [inviteCode, setInviteCode] = useState<string>(() => getSavedInviteCode());
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [purchased, setPurchased] = useState<{
     license_key: string;
@@ -178,8 +184,13 @@ export function CardCheckoutDrawer({
         };
       }>("/studio/api/points/purchase", {
         method: "POST",
-        body: JSON.stringify({ product: opt.code, reference: ref }),
+        body: JSON.stringify({
+          product: opt.code,
+          reference: ref,
+          invite_code: inviteCode.trim(),
+        }),
       });
+      if (inviteCode.trim()) clearSavedInviteCode();
       setPurchased({
         license_key: res.entitlement?.license_key || cfg.cardNo,
         clash_url: res.entitlement?.clash_url || "",
@@ -476,6 +487,19 @@ export function CardCheckoutDrawer({
                       <span className="font-mono font-semibold">
                         {me ? `${paidBal} 分` : "未登录"}
                       </span>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-muted-foreground">
+                        推荐人邀请码（选填，付款时自动绑定分成）
+                      </label>
+                      <input
+                        type="text"
+                        value={inviteCode}
+                        onChange={(e) => setInviteCode(e.target.value)}
+                        placeholder="如 L42XXXX（选填）"
+                        className="w-full min-h-11 rounded-lg border border-input bg-background px-3 text-sm text-foreground"
+                      />
                     </div>
 
                     {feedback && (

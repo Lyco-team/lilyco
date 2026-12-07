@@ -42,6 +42,8 @@ struct PurchaseReq {
     #[serde(default)]
     #[allow(dead_code)]
     reference: String,
+    #[serde(default)]
+    invite_code: String,
 }
 
 #[derive(Deserialize)]
@@ -428,22 +430,41 @@ async fn points_purchase(
         .studio_purchase_with_points(&username, &req.product, points_price, &prefix)
         .await
         .map_err(|e| err(StatusCode::BAD_REQUEST, e.to_string()))?;
-    // 实付 VPN/会员订单自动幂等结算分销返佣（仅限不可复制实付商品，杜绝赠送积分套利）
-    if crate::db::PortalDb::is_non_replicable_product(&req.product) {
-        if let (Ok(buyer), Some(order_no)) = (
-            st.db.studio_find_user(&username).await,
-            res.pointer("/order/order_no").and_then(Value::as_str),
-        ) {
-            let paid_cents = (price_cny * 100.0).round() as i64;
+    // 付款时允许补填邀请码绑定推荐人，随后对实付不可复制商品自动幂等结算分销返佣
+    if let Ok(buyer) = st.db.studio_find_user(&username).await {
+        if !req.invite_code.trim().is_empty() {
             let _ = st
                 .db
-                .settle_referral_commission(crate::db::referral::CommissionInput {
-                    order_no: order_no.to_string(),
-                    buyer_user_id: buyer.id,
-                    product_code: req.product.clone(),
-                    paid_amount_cents: paid_cents,
-                })
+                .bind_referrer(buyer.id, &buyer.username, &req.invite_code)
                 .await;
+        }
+        if crate::db::PortalDb::is_non_replicable_product(&req.product) {
+            if let Some(order_no) = res.pointer("/order/order_no").and_then(Value::as_str) {
+                let paid_cents = (price_cny * 100.0).round() as i64;
+                let _ = st
+                    .db
+                    .settle_referral_commission(crate::db::referral::CommissionInput {
+                        order_no: order_no.to_string(),
+                        buyer_user_id: buyer.id,
+                        product_code: req.product.clone(),
+                        paid_amount_cents: paid_cents,
+                    })
+                    .await;
+            }
+        }
+        if !buyer.email.trim().is_empty() {
+            let order_no = res
+                .pointer("/order/order_no")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            crate::email_notify::spawn_payment_receipt(
+                buyer.email.clone(),
+                buyer.username.clone(),
+                req.product.clone(),
+                order_no,
+                price_cny,
+            );
         }
     }
     Ok(Json(res))

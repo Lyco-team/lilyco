@@ -183,6 +183,17 @@ impl PortalDb {
                 updated_unix INTEGER NOT NULL DEFAULT 0
             )",
             "CREATE INDEX IF NOT EXISTS idx_referral_payouts_user ON referral_payouts(user_id, created_unix DESC)",
+            "CREATE TABLE IF NOT EXISTS email_verification_codes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                email TEXT NOT NULL,
+                purpose TEXT NOT NULL,
+                code_hash TEXT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                created_unix INTEGER NOT NULL DEFAULT 0,
+                expires_unix INTEGER NOT NULL DEFAULT 0
+            )",
+            "CREATE INDEX IF NOT EXISTS idx_email_codes_lookup ON email_verification_codes(user_id, purpose, created_unix DESC)",
         ];
         for sql in stmts {
             self.conn.execute(sql, ()).await?;
@@ -815,5 +826,130 @@ impl PortalDb {
             created_unix: col_i64(&row, 8),
             updated_unix: col_i64(&row, 9),
         })
+    }
+
+    pub async fn store_email_code(
+        &self,
+        user_id: i64,
+        email: &str,
+        purpose: &str,
+        code_hash: &str,
+    ) -> Result<(), DbError> {
+        let now = lilyco_license::current_unix_secs() as i64;
+        let mut recent = self
+            .conn
+            .query(
+                "SELECT created_unix FROM email_verification_codes
+                 WHERE user_id = ?1 AND purpose = ?2
+                 ORDER BY created_unix DESC LIMIT 1",
+                (user_id, purpose),
+            )
+            .await?;
+        if let Some(r) = recent.next().await? {
+            let last = col_i64(&r, 0);
+            if now - last < 75 {
+                return Err(DbError::Decode("发送过于频繁，请 75 秒后再试".into()));
+            }
+        }
+        self.conn
+            .execute(
+                "DELETE FROM email_verification_codes WHERE user_id = ?1 AND purpose = ?2",
+                (user_id, purpose),
+            )
+            .await?;
+        self.conn
+            .execute(
+                "INSERT INTO email_verification_codes
+                 (user_id, email, purpose, code_hash, attempts, created_unix, expires_unix)
+                 VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6)",
+                (user_id, email, purpose, code_hash, now, now + 900),
+            )
+            .await?;
+        Ok(())
+    }
+
+    pub async fn verify_email_code(
+        &self,
+        user_id: i64,
+        purpose: &str,
+        expected_hash: &str,
+    ) -> Result<String, DbError> {
+        let now = lilyco_license::current_unix_secs() as i64;
+        let mut rows = self
+            .conn
+            .query(
+                "SELECT id, email, code_hash, attempts, expires_unix
+                 FROM email_verification_codes
+                 WHERE user_id = ?1 AND purpose = ?2
+                 ORDER BY created_unix DESC LIMIT 1",
+                (user_id, purpose),
+            )
+            .await?;
+        let Some(r) = rows.next().await? else {
+            return Err(DbError::Decode("验证码无效或已过期".into()));
+        };
+        let id = col_i64(&r, 0);
+        let email = col_str(&r, 1);
+        let stored_hash = col_str(&r, 2);
+        let attempts = col_i64(&r, 3);
+        let expires = col_i64(&r, 4);
+        if expires < now || attempts >= 5 {
+            return Err(DbError::Decode("验证码已过期或尝试次数过多，请重新获取".into()));
+        }
+        if stored_hash != expected_hash {
+            self.conn
+                .execute(
+                    "UPDATE email_verification_codes SET attempts = attempts + 1 WHERE id = ?1",
+                    (id,),
+                )
+                .await?;
+            return Err(DbError::Decode("验证码错误".into()));
+        }
+        self.conn
+            .execute("DELETE FROM email_verification_codes WHERE id = ?1", (id,))
+            .await?;
+        Ok(email)
+    }
+
+    pub async fn find_user_by_email(
+        &self,
+        email: &str,
+    ) -> Result<Option<super::StudioUser>, DbError> {
+        let mut rows = self
+            .conn
+            .query(
+                "SELECT id, username, email, points_balance, bonus_points
+                 FROM studio_users WHERE LOWER(email) = LOWER(?1) LIMIT 1",
+                (email.trim(),),
+            )
+            .await?;
+        let Some(r) = rows.next().await? else {
+            return Ok(None);
+        };
+        Ok(Some(super::StudioUser {
+            id: col_i64(&r, 0),
+            username: col_str(&r, 1),
+            email: col_str(&r, 2),
+            points_balance: col_i64(&r, 3),
+            bonus_points: col_i64(&r, 4),
+        }))
+    }
+
+    pub async fn list_bound_emails(&self, limit: usize) -> Result<Vec<String>, DbError> {
+        let mut rows = self
+            .conn
+            .query(
+                "SELECT DISTINCT email FROM studio_users WHERE email != '' AND email LIKE '%@%' LIMIT ?1",
+                (limit as i64,),
+            )
+            .await?;
+        let mut out = Vec::new();
+        while let Some(r) = rows.next().await? {
+            let e = col_str(&r, 0);
+            if !e.is_empty() {
+                out.push(e);
+            }
+        }
+        Ok(out)
     }
 }

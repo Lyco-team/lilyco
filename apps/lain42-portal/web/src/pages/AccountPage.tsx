@@ -31,11 +31,18 @@ interface AccountPageProps {
 }
 
 export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
-  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [authMode, setAuthMode] = useState<"login" | "register" | "reset">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
   const [inviteCode, setInviteCode] = useState(() => getSavedInviteCode());
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [resetNewPass, setResetNewPass] = useState("");
+  const [bindEmail, setBindEmail] = useState("");
+  const [bindEmailCode, setBindEmailCode] = useState("");
+  const [bindEmailBusy, setBindEmailBusy] = useState(false);
+  const [bindEmailMsg, setBindEmailMsg] = useState<{ ok: boolean; msg: string } | null>(null);
   const [authMsg, setAuthMsg] = useState<{ ok: boolean; msg: string } | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
 
@@ -101,6 +108,87 @@ export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
       });
     } finally {
       setAuthBusy(false);
+    }
+  }
+
+  async function handleSendResetCode() {
+    if (!resetEmail.trim()) {
+      setAuthMsg({ ok: false, msg: "请先输入已绑定的邮箱地址" });
+      return;
+    }
+    setAuthBusy(true);
+    setAuthMsg(null);
+    try {
+      const res = await apiFetch<{ message?: string }>("/studio/api/password/send-reset", {
+        method: "POST",
+        body: JSON.stringify({ email: resetEmail.trim() }),
+      });
+      setAuthMsg({ ok: true, msg: res.message || "重置验证码已发送，请查收邮箱" });
+    } catch (err) {
+      setAuthMsg({ ok: false, msg: err instanceof Error ? err.message : "发送失败" });
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleConfirmReset(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthBusy(true);
+    setAuthMsg(null);
+    try {
+      const res = await apiFetch<{ message?: string }>("/studio/api/password/reset", {
+        method: "POST",
+        body: JSON.stringify({
+          email: resetEmail.trim(),
+          code: resetCode.trim(),
+          new_password: resetNewPass,
+        }),
+      });
+      setAuthMsg({ ok: true, msg: res.message || "密码已重置，请登录" });
+      setAuthMode("login");
+      setResetCode("");
+      setResetNewPass("");
+    } catch (err) {
+      setAuthMsg({ ok: false, msg: err instanceof Error ? err.message : "重置失败" });
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleSendBindEmail() {
+    if (!bindEmail.trim()) return;
+    setBindEmailBusy(true);
+    setBindEmailMsg(null);
+    try {
+      const res = await apiFetch<{ message?: string }>("/studio/api/account/email/send-code", {
+        method: "POST",
+        body: JSON.stringify({ email: bindEmail.trim() }),
+      });
+      setBindEmailMsg({ ok: true, msg: res.message || "验证码已发送，请查收邮箱" });
+    } catch (err) {
+      setBindEmailMsg({ ok: false, msg: err instanceof Error ? err.message : "发送失败" });
+    } finally {
+      setBindEmailBusy(false);
+    }
+  }
+
+  async function handleVerifyBindEmail(e: React.FormEvent) {
+    e.preventDefault();
+    if (!bindEmailCode.trim()) return;
+    setBindEmailBusy(true);
+    setBindEmailMsg(null);
+    try {
+      const res = await apiFetch<{ email?: string }>("/studio/api/account/email/verify", {
+        method: "POST",
+        body: JSON.stringify({ code: bindEmailCode.trim() }),
+      });
+      setBindEmailMsg({ ok: true, msg: `邮箱绑定成功：${res.email || bindEmail}` });
+      setBindEmailCode("");
+      onRefreshMe();
+    } catch (err) {
+      setBindEmailMsg({ ok: false, msg: err instanceof Error ? err.message : "验证失败" });
+    } finally {
+      setBindEmailBusy(false);
     }
   }
 
@@ -189,8 +277,77 @@ export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
             >
               注册新账号
             </Button>
+            <Button
+              size="sm"
+              variant={authMode === "reset" ? "default" : "ghost"}
+              onClick={() => {
+                setAuthMode("reset");
+                setAuthMsg(null);
+              }}
+            >
+              找回密码
+            </Button>
           </div>
 
+          {authMode === "reset" ? (
+            <form onSubmit={handleConfirmReset} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  已绑定邮箱
+                </label>
+                <div className="flex gap-2">
+                  <Input
+                    required
+                    type="email"
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    placeholder="you@example.com"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="shrink-0"
+                    disabled={authBusy}
+                    onClick={handleSendResetCode}
+                  >
+                    发验证码
+                  </Button>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  8 位邮箱验证码
+                </label>
+                <Input
+                  required
+                  value={resetCode}
+                  onChange={(e) => setResetCode(e.target.value)}
+                  placeholder="输入邮件中的 8 位验证码"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  新密码（至少 8 位）
+                </label>
+                <Input
+                  required
+                  type="password"
+                  value={resetNewPass}
+                  onChange={(e) => setResetNewPass(e.target.value)}
+                  placeholder="输入新密码"
+                />
+              </div>
+              {authMsg && (
+                <p className={`text-xs ${authMsg.ok ? "text-emerald-500" : "text-destructive"}`}>
+                  {authMsg.msg}
+                </p>
+              )}
+              <Button type="submit" variant="emerald" className="w-full min-h-11" disabled={authBusy}>
+                <KeyRound className="h-4 w-4" />
+                {authBusy ? "处理中..." : "确认重置密码"}
+              </Button>
+            </form>
+          ) : (
           <form onSubmit={handleAuth} className="space-y-4">
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-muted-foreground">
@@ -267,6 +424,7 @@ export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
                 : "注册并登录"}
             </Button>
           </form>
+          )}
         </Card>
       ) : (
         <>
@@ -309,6 +467,57 @@ export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
               </div>
             </Card>
           </div>
+
+          {/* 邮箱绑定与通知验证 */}
+          <Card className="p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-semibold text-sm">邮箱绑定与付款 / 优惠通知</div>
+                <div className="text-xs text-muted-foreground">
+                  绑定邮箱后可接收付款回执、密码重置验证码与会员专属优惠通知（当前：{me.email || "未绑定"}）
+                </div>
+              </div>
+            </div>
+            <form onSubmit={handleVerifyBindEmail} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <Input
+                type="email"
+                value={bindEmail}
+                onChange={(e) => setBindEmail(e.target.value)}
+                placeholder={me.email || "输入要绑定的邮箱"}
+                className="min-h-11"
+              />
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 shrink-0"
+                  disabled={bindEmailBusy}
+                  onClick={handleSendBindEmail}
+                >
+                  发送验证码
+                </Button>
+                <Input
+                  value={bindEmailCode}
+                  onChange={(e) => setBindEmailCode(e.target.value)}
+                  placeholder="8位验证码"
+                  className="min-h-11"
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="emerald"
+                className="min-h-11"
+                disabled={bindEmailBusy}
+              >
+                {bindEmailBusy ? "验证中..." : "验证并绑定邮箱"}
+              </Button>
+            </form>
+            {bindEmailMsg && (
+              <p className={`text-xs ${bindEmailMsg.ok ? "text-emerald-500" : "text-destructive"}`}>
+                {bindEmailMsg.msg}
+              </p>
+            )}
+          </Card>
 
           {/* Active Entitlements / Subscriptions */}
           <Card className="p-5 space-y-4">

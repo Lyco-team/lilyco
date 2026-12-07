@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { CreditCard, Gift, ShieldAlert, ShoppingBag, Ticket } from "lucide-react";
-import { apiFetch, type MeResponse, type StudioProduct } from "../lib/api";
+import {
+  apiFetch,
+  clearSavedInviteCode,
+  getSavedInviteCode,
+  type MeResponse,
+  type StudioProduct,
+} from "../lib/api";
 import { Badge, Button, Card, Input } from "../components/ui/primitives";
 
 interface ShopPageProps {
@@ -22,6 +28,7 @@ export function ShopPage({ me, onRefreshMe, onNeedAuth }: ShopPageProps) {
   const [products, setProducts] = useState<StudioProduct[]>([]);
   const [filter, setFilter] = useState<"all" | "proxy" | "software">("all");
   const [redeemCode, setRedeemCode] = useState("");
+  const [inviteCode, setInviteCode] = useState(() => getSavedInviteCode());
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [busy, setBusy] = useState<string>("");
 
@@ -42,8 +49,13 @@ export function ShopPage({ me, onRefreshMe, onNeedAuth }: ShopPageProps) {
       const ref = `web_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       await apiFetch("/studio/api/points/purchase", {
         method: "POST",
-        body: JSON.stringify({ product: p.code, reference: ref }),
+        body: JSON.stringify({
+          product: p.code,
+          reference: ref,
+          invite_code: inviteCode.trim(),
+        }),
       });
+      if (inviteCode.trim()) clearSavedInviteCode();
       setFeedback({ ok: true, msg: `购买成功：「${p.name}」已发放到我的账户！` });
       onRefreshMe();
     } catch (e) {
@@ -138,6 +150,19 @@ export function ShopPage({ me, onRefreshMe, onNeedAuth }: ShopPageProps) {
           {feedback.msg}
         </Card>
       )}
+
+      {/* Checkout Invite Code Bar */}
+      <Card className="p-3.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="text-xs text-muted-foreground">
+          推荐人邀请码（选填）：下单 VPN / 会员时自动绑定并计入 64/82/91 分成
+        </div>
+        <Input
+          value={inviteCode}
+          onChange={(e) => setInviteCode(e.target.value)}
+          placeholder="如 L42XXXX（选填）"
+          className="sm:w-56 min-h-11"
+        />
+      </Card>
 
       {/* Topup + Redeem Row */}
       <div className="grid gap-4 lg:grid-cols-3">

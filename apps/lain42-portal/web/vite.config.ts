@@ -22,6 +22,15 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: isPool ? "dist-pool" : "dist",
       emptyOutDir: true,
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            "react-vendor": ["react", "react-dom"],
+            "charts-vendor": ["recharts"],
+            "icons-vendor": ["lucide-react"],
+          },
+        },
+      },
     },
     server: {
       port: 5173,

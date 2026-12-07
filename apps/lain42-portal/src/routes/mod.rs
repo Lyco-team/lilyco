@@ -198,6 +198,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .merge(studio_router())
         .merge(crate::admin_routes::router())
         .merge(referral::router())
+        .merge(crate::email_notify::router())
         .route("/api/health", get(api_health))
         .route(
             "/api/announcements",

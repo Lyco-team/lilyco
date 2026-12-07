@@ -2,6 +2,7 @@
 
 mod admin_routes;
 mod db;
+mod email_notify;
 mod membership;
 mod mirror;
 mod proxy_health;
