@@ -35,7 +35,6 @@ export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
-  const [inviteCode, setInviteCode] = useState(() => getSavedInviteCode());
   const [resetEmail, setResetEmail] = useState("");
   const [resetCode, setResetCode] = useState("");
   const [resetNewPass, setResetNewPass] = useState("");
@@ -79,6 +78,7 @@ export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
         authMode === "login"
           ? "/studio/api/login"
           : "/studio/api/register";
+      const silentInvite = getSavedInviteCode();
       const payload =
         authMode === "login"
           ? { username: username.trim(), password }
@@ -86,7 +86,7 @@ export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
               username: username.trim(),
               password,
               email: email.trim(),
-              invite_code: inviteCode.trim(),
+              ...(silentInvite ? { invite_code: silentInvite } : {}),
             };
       const res = await apiFetch<{ token?: string; admin_token?: string | null; detail?: string }>(path, {
         method: "POST",
@@ -362,29 +362,17 @@ export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
             </div>
 
             {authMode === "register" && (
-              <>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-muted-foreground">
-                    邮箱（可选，用于找回密码与通知）
-                  </label>
-                  <Input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-muted-foreground">
-                    邀请码（可选，通过推荐链接进入会自动填充）
-                  </label>
-                  <Input
-                    value={inviteCode}
-                    onChange={(e) => setInviteCode(e.target.value)}
-                    placeholder="如 L42XXXX（选填）"
-                  />
-                </div>
-              </>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  邮箱（可选，用于找回密码与通知）
+                </label>
+                <Input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                />
+              </div>
             )}
 
             <div className="space-y-1.5">

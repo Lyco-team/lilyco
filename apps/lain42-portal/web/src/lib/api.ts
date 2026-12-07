@@ -269,10 +269,20 @@ export interface AdminReferralOverview {
 
 export function captureInviteCodeFromUrl(): string {
   try {
-    const params = new URLSearchParams(window.location.search);
-    const ref = (params.get("ref") || params.get("invite") || "").trim().toUpperCase();
+    const url = new URL(window.location.href);
+    const ref = (
+      url.searchParams.get("ref") ||
+      url.searchParams.get("invite") ||
+      ""
+    )
+      .trim()
+      .toUpperCase();
     if (ref.length >= 4 && ref.length <= 32) {
       localStorage.setItem(INVITE_REF_KEY, ref);
+      // 静默捕获后清理地址栏参数，避免被邀请方全程看到推广参数
+      url.searchParams.delete("ref");
+      url.searchParams.delete("invite");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
       return ref;
     }
   } catch {
