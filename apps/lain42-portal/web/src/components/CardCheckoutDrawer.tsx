@@ -284,21 +284,27 @@ export function CardCheckoutDrawer({
     <Drawer.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs" />
-        <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-2xl rounded-t-2xl border bg-card text-card-foreground shadow-2xl outline-none">
-          <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-muted" />
-          <div className="max-h-[85vh] overflow-y-auto p-5 sm:p-6 space-y-5">
+        <Drawer.Content className="fixed inset-x-0 bottom-0 md:bottom-auto md:top-1/2 md:-translate-y-1/2 z-50 mx-auto w-full md:max-w-3xl rounded-t-2xl md:rounded-2xl border bg-card text-card-foreground shadow-2xl outline-none flex flex-col max-h-[90dvh] md:max-h-[85vh]">
+          <div className="mx-auto mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-muted md:hidden" />
+          <div className="flex-1 overflow-y-auto px-4 pt-3 pb-4 sm:p-6 space-y-4">
             {/* Header */}
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <Drawer.Title className="text-lg font-bold tracking-tight flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-amber-500" />
-                  {cfg.title}
+              <div className="min-w-0">
+                <Drawer.Title className="text-base sm:text-lg font-bold tracking-tight flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-amber-500 shrink-0" />
+                  <span className="truncate">{cfg.title}</span>
                 </Drawer.Title>
-                <Drawer.Description className="text-xs text-muted-foreground mt-0.5">
+                <Drawer.Description className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
                   {cfg.subtitle}
                 </Drawer.Description>
               </div>
-              <Button variant="ghost" size="icon" onClick={onClose}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="shrink-0 min-h-10 min-w-10"
+                onClick={onClose}
+                aria-label="关闭收银台"
+              >
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -416,9 +422,9 @@ export function CardCheckoutDrawer({
                 </div>
               </div>
             ) : (
-              <div className="grid gap-5 md:grid-cols-2 items-start">
-                {/* Left: Live 3D Card Preview + Highlights */}
-                <div className="space-y-3">
+              <div className="grid gap-4 md:gap-6 md:grid-cols-2 items-start">
+                {/* Left (Desktop only card preview; Mobile shows concise highlights below cycle picker) */}
+                <div className="hidden md:block space-y-3">
                   <MembershipCard
                     tier={cfg.tier}
                     title={`${cfg.title} · ${opt.cycleLabel}`}
@@ -437,8 +443,18 @@ export function CardCheckoutDrawer({
                   </ul>
                 </div>
 
-                {/* Right: Cycle Picker + Instant Checkout */}
-                <div className="space-y-4">
+                {/* Right: Cycle Picker + Instant Checkout (First screen on Mobile!) */}
+                <div className="space-y-3.5">
+                  {/* Mobile compact summary pill */}
+                  <div className="flex md:hidden items-center justify-between rounded-lg border bg-muted/40 px-3 py-2 text-xs">
+                    <span className="font-medium text-foreground">
+                      {opt.quotaText} · {opt.durationText}
+                    </span>
+                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      ¥{opt.priceCny}
+                    </span>
+                  </div>
+
                   <div className="space-y-2">
                     <div className="text-xs font-semibold text-muted-foreground">
                       1. 选择订阅周期
@@ -451,7 +467,7 @@ export function CardCheckoutDrawer({
                             key={o.code}
                             type="button"
                             onClick={() => setSelectedCode(o.code)}
-                            className={`rounded-lg border p-2.5 text-left transition-all cursor-pointer ${
+                            className={`rounded-lg border p-2.5 text-left transition-all cursor-pointer min-h-11 ${
                               active
                                 ? "border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500"
                                 : "hover:bg-accent"
@@ -477,8 +493,8 @@ export function CardCheckoutDrawer({
                     </div>
                   </div>
 
-                  {/* Balance & Payment Buttons */}
-                  <div className="space-y-2.5 border-t pt-3">
+                  {/* Balance & Payment Buttons (Always visible without scrolling on mobile) */}
+                  <div className="space-y-2.5 border-t pt-3 pb-[env(safe-area-inset-bottom)]">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-muted-foreground flex items-center gap-1">
                         <Wallet className="h-3.5 w-3.5 text-emerald-500" />
@@ -504,7 +520,7 @@ export function CardCheckoutDrawer({
                     <Button
                       variant="emerald"
                       size="lg"
-                      className="w-full"
+                      className="w-full min-h-11"
                       disabled={busy !== ""}
                       onClick={handlePointsPurchase}
                     >
@@ -522,6 +538,7 @@ export function CardCheckoutDrawer({
                       <Button
                         variant="outline"
                         size="sm"
+                        className="min-h-11"
                         disabled={busy !== ""}
                         onClick={handleAfdianPay}
                       >
@@ -531,6 +548,7 @@ export function CardCheckoutDrawer({
                       <Button
                         variant="outline"
                         size="sm"
+                        className="min-h-11"
                         disabled={busy !== ""}
                         onClick={handleAlipay}
                       >
