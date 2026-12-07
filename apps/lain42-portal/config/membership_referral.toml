@@ -41,13 +41,13 @@ highlights = [
   "100GB/月 极速专线（韩/美/澳/德/菲自建节点）",
   "免费畅看 Moji 漫画库（moji.lilyco42.top）",
   "免费畅听 Lyco Music 无损音乐站",
-  "推广 Plus 订单享 91 分成（10% 实付利润返佣）",
+  "支持 Clash / Karing / Shadowrocket 一键订阅导入",
 ]
 highlights_en = [
   "100 GB/mo Express VPN (KR/US/AU/DE/PH self-hosted nodes)",
   "Free access to Moji Manga (moji.lilyco42.top)",
   "Free access to Lyco Music Lossless PWA",
-  "10% paid-order affiliate commission on Plus plans (90/10 split)",
+  "1-click import for Clash / Karing / Shadowrocket",
 ]
 
 [[tiers]]
@@ -78,13 +78,13 @@ highlights = [
   "220GB/月 主力高优先级极速专线（5 台设备）",
   "含 Plus 全部福利（Moji 免费漫画 + Lyco Music）",
   "AI 模型中转与免费下载库全站优先加速",
-  "推广 Pro 订单享 82 分成（20% 实付利润返佣）",
+  "4K 流媒体与开发者终端高稳低延迟保障",
 ]
 highlights_en = [
   "220 GB/mo priority Express VPN (5 devices)",
   "Includes all Plus perks (Moji Manga + Lyco Music)",
   "Priority routing for AI Relay & Free Downloads",
-  "20% paid-order affiliate commission on Pro plans (80/20 split)",
+  "Low-latency stability for 4K streaming & dev terminals",
 ]
 
 [[tiers]]
@@ -115,13 +115,13 @@ highlights = [
   "1000GB/月 商业独享海外原生住宅家宽静态 IP",
   "含 Pro 全部福利（Moji 免费漫画 + Lyco Music）",
   "Claude / ChatGPT Pro 零风控专线 + 1 对 1 交付",
-  "推广 Ultra 订单享最高 64 分成（40% 实付利润返佣）",
+  "支持自定义地区与协议 · 商业工作站级 SLA",
 ]
 highlights_en = [
   "1,000 GB/mo dedicated overseas residential static IP",
   "Includes all Pro perks (Moji Manga + Lyco Music)",
   "Zero-risk-control line for Claude / ChatGPT Pro + 1-on-1 setup",
-  "Top 40% paid-order affiliate commission on Ultra plans (60/40 split)",
+  "Custom region & protocol options with workstation SLA",
 ]
 
 [[perks]]

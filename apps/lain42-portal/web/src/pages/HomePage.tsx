@@ -64,7 +64,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
             </p>
             <div className="flex flex-wrap gap-2.5 pt-1">
               <Button variant="emerald" className="min-h-11" onClick={() => onNavigate("membership")}>
-                <Crown className="h-4 w-4" /> 会员与 64 分成推广
+                <Crown className="h-4 w-4" /> 会员中心与福利
               </Button>
               <Button variant="default" className="min-h-11" onClick={() => onNavigate("vpn")}>
                 <Globe className="h-4 w-4" /> 极速专线 (¥15 / ¥30)

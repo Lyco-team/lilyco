@@ -111,7 +111,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "campus", path: "/campus", label: "校园服务", shortLabel: "校园", group: "guest", icon: <GraduationCap className="h-4 w-4" /> },
   // 用户中心（含会员等级、卡权益与分销子资源）
   { id: "account", path: "/account", label: "账户与工单", shortLabel: "我的", group: "user", icon: <User className="h-4 w-4" /> },
-  { id: "membership", path: "/membership", label: "会员与分销", shortLabel: "会员", group: "user", badgeKey: "badge.split64", icon: <Crown className="h-4 w-4" /> },
+  { id: "membership", path: "/membership", label: "会员中心", shortLabel: "会员", group: "user", icon: <Crown className="h-4 w-4" /> },
   { id: "account-pool", path: "/account-pool", label: "我的账号池", shortLabel: "账号池", group: "user", icon: <Wallet className="h-4 w-4" /> },
   { id: "my-agent", path: "/my-agent", label: "我的 Agent", shortLabel: "Agent", group: "user", icon: <Sparkles className="h-4 w-4" /> },
   { id: "moss", path: "/moss", label: "MOSS 绘梦", shortLabel: "绘梦", group: "user", badgeKey: "badge.mossPrice", icon: <WandSparkles className="h-4 w-4" /> },

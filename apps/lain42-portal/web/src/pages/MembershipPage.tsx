@@ -70,6 +70,10 @@ export function MembershipPage({
   const [loading, setLoading] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string>("");
   const [checkoutTier, setCheckoutTier] = useState<CardTier | null>(null);
+  const [activeView, setActiveView] = useState<"plans" | "partner">(() => {
+    const p = window.location.pathname.replace(/\/+$/, "");
+    return p === "/referral" || p === "/affiliate" ? "partner" : "plans";
+  });
 
   const [bindCode, setBindCode] = useState<string>(() => getSavedInviteCode());
   const [bindBusy, setBindBusy] = useState(false);
@@ -112,9 +116,6 @@ export function MembershipPage({
   }
   function pickTierBadge(tier: TierSpec): string {
     return isEn && tier.badge_en ? tier.badge_en : tier.badge;
-  }
-  function pickTierSplit(tier: TierSpec): string {
-    return isEn && tier.split_label_en ? tier.split_label_en : tier.split_label;
   }
   function pickTierHighlights(tier: TierSpec): string[] {
     return isEn && tier.highlights_en?.length ? tier.highlights_en : tier.highlights;
@@ -274,12 +275,6 @@ export function MembershipPage({
       ultra: ultraTier ? pickTierIp(ultraTier) : "-",
     },
     {
-      label: t("vip.matrix.row.split"),
-      plus: plusTier ? pickTierBadge(plusTier) : "10%",
-      pro: proTier ? pickTierBadge(proTier) : "20%",
-      ultra: ultraTier ? pickTierBadge(ultraTier) : "40%",
-    },
-    {
       label: t("vip.matrix.row.moji"),
       plus: t("vip.matrix.included"),
       pro: t("vip.matrix.included"),
@@ -340,7 +335,19 @@ export function MembershipPage({
               <Crown className="h-4 w-4" />
               {t("vip.cta.upgrade")}
             </Button>
-            {!me && (
+            {me ? (
+              <Button
+                variant="outline"
+                className="min-h-11"
+                onClick={() =>
+                  setActiveView((v) => (v === "plans" ? "partner" : "plans"))
+                }
+              >
+                {activeView === "plans"
+                  ? t("vip.tab.partner")
+                  : t("vip.tab.plans")}
+              </Button>
+            ) : (
               <Button
                 variant="outline"
                 className="min-h-11"
@@ -360,12 +367,14 @@ export function MembershipPage({
         </div>
       ) : null}
 
-      {/* Three Tiers: Plus (91) / Pro (82) / Ultra (64) */}
+      {activeView === "plans" && (
+      <>
+      {/* Three Tiers: Plus / Pro / Ultra (Pure Product & Membership Presentation) */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base sm:text-lg font-semibold flex items-center gap-2">
-              <Percent className="h-4 w-4 text-emerald-500" />
+              <Crown className="h-4 w-4 text-emerald-500" />
               {t("vip.tiers.title")}
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -377,8 +386,6 @@ export function MembershipPage({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {tiers.map((tier) => {
             const isCurrent = dashboard?.membership_tier === tier.id;
-            const promoterPct = Math.round(tier.commission_bps / 100);
-            const platformPct = Math.round(tier.platform_bps / 100);
             const tName = pickTierName(tier);
             return (
               <Card
@@ -395,12 +402,9 @@ export function MembershipPage({
                         )}
                       </div>
                       <div className="text-xs text-muted-foreground mt-0.5">
-                        {pickTierSplit(tier)}
+                        {pickTierIp(tier)}
                       </div>
                     </div>
-                    <Badge variant={tier.id === "ultra" ? "emerald" : "outline"}>
-                      {pickTierBadge(tier)}
-                    </Badge>
                   </div>
 
                   <div className="flex items-baseline gap-1">
@@ -420,30 +424,6 @@ export function MembershipPage({
                     <span className="rounded-md border bg-background/70 px-2 py-0.5 font-medium">
                       {pickTierDevices(tier)}
                     </span>
-                    <span className="rounded-md border bg-background/70 px-2 py-0.5 text-muted-foreground">
-                      {pickTierIp(tier)}
-                    </span>
-                  </div>
-
-                  {/* Profit split bar */}
-                  <div className="space-y-1.5 rounded-lg bg-muted/60 p-3">
-                    <div className="flex items-center justify-between text-xs gap-2">
-                      <span className="text-muted-foreground">
-                        {t("vip.tiers.splitLabel")}
-                      </span>
-                      <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-                        {t("vip.tiers.splitRatio", {
-                          promoter: promoterPct,
-                          platform: platformPct,
-                        })}
-                      </span>
-                    </div>
-                    <div className="h-2 w-full rounded-full bg-background overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-emerald-500"
-                        style={{ width: `${promoterPct}%` }}
-                      />
-                    </div>
                   </div>
 
                   <ul className="space-y-2 text-xs sm:text-sm text-muted-foreground">
@@ -619,18 +599,28 @@ export function MembershipPage({
           })}
         </div>
       </section>
+      </>
+      )}
 
-      {/* Affiliate / Referral Dashboard */}
+      {/* Partner Program (Only visible in secondary "Partner Program" view) */}
+      {activeView === "partner" && (
       <section className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base sm:text-lg font-semibold flex items-center gap-2">
-              <Share2 className="h-4 w-4 text-emerald-500" />
+              <Percent className="h-4 w-4 text-emerald-500" />
               {t("vip.aff.title")}
             </h2>
             <p className="text-xs text-muted-foreground">
               {t("vip.aff.subtitle")}
             </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {tiers.map((tier) => (
+              <Badge key={tier.id} variant="outline" className="text-[11px]">
+                {pickTierName(tier)}: {pickTierBadge(tier)}
+              </Badge>
+            ))}
           </div>
         </div>
 
@@ -959,6 +949,7 @@ export function MembershipPage({
           </div>
         ) : null}
       </section>
+      )}
 
       <CardCheckoutDrawer
         open={checkoutTier !== null}
