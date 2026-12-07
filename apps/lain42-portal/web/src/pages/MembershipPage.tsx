@@ -29,7 +29,7 @@ import {
 import { useI18n } from "../lib/i18n";
 import { Badge, Button, Card, Input } from "../components/ui/primitives";
 import { CardCheckoutDrawer } from "../components/CardCheckoutDrawer";
-import type { CardTier } from "../components/MembershipCard";
+import { type CardTier, MembershipCard } from "../components/MembershipCard";
 
 interface MembershipPageProps {
   me: MeResponse | null;
@@ -45,6 +45,16 @@ function membershipTierToCardTier(id: string): CardTier {
   if (id === "ultra") return "black";
   if (id === "pro") return "gold";
   return "silver";
+}
+
+function tierCardMeta(id: string): { cardNo: string; holder: string } {
+  if (id === "ultra") {
+    return { cardNo: "BPRO-8888-ULTR-2026", holder: "DEDICATED RESIDENTIAL IP" };
+  }
+  if (id === "pro") {
+    return { cardNo: "PRXY-220G-GOLD-2026", holder: "PRIORITY ANYTLS + 4K" };
+  }
+  return { cardNo: "PRXY-100G-SLVR-2026", holder: "LAIN42 PLUS MEMBER" };
 }
 
 function tierAccentClass(id: string): string {
@@ -383,47 +393,43 @@ export function MembershipPage({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {tiers.map((tier) => {
             const isCurrent = dashboard?.membership_tier === tier.id;
             const tName = pickTierName(tier);
+            const cardTier = membershipTierToCardTier(tier.id);
+            const meta = tierCardMeta(tier.id);
             return (
               <Card
                 key={tier.id}
-                className={`p-5 flex flex-col justify-between gap-4 transition-colors ${tierAccentClass(tier.id)}`}
+                className={`p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors ${tierAccentClass(tier.id)}`}
               >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="font-bold text-base flex items-center gap-2 flex-wrap">
-                        {tName}
-                        {isCurrent && (
-                          <Badge variant="emerald">{t("vip.tiers.currentBadge")}</Badge>
-                        )}
-                      </div>
-                      <div className="text-xs text-muted-foreground mt-0.5">
-                        {pickTierIp(tier)}
-                      </div>
+                <div className="space-y-4">
+                  {/* 3D Metallic Pass Card (matching /vpn aesthetic, click to checkout) */}
+                  <MembershipCard
+                    tier={cardTier}
+                    title={tName}
+                    holder={isCurrent ? `${me?.username || "MEMBER"} · ACTIVE` : meta.holder}
+                    cardNo={meta.cardNo}
+                    expiresText={`¥${tier.monthly_price_cny} ${t("vip.tiers.perMonth")}`}
+                    quotaText={pickTierQuota(tier)}
+                    compact
+                    actionLabel={t("vip.tiers.buyBtn", { name: "" }).trim()}
+                    onClick={() => setCheckoutTier(cardTier)}
+                  />
+
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1.5 text-[11px]">
+                      <span className="rounded-md border bg-background/70 px-2 py-0.5 font-medium">
+                        {pickTierQuota(tier)}
+                      </span>
+                      <span className="rounded-md border bg-background/70 px-2 py-0.5 font-medium">
+                        {pickTierDevices(tier)}
+                      </span>
                     </div>
-                  </div>
-
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-2xl font-bold font-mono">
-                      ¥{tier.monthly_price_cny}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {t("vip.tiers.perMonth")}
-                    </span>
-                  </div>
-
-                  {/* Quick Spec Pills */}
-                  <div className="flex flex-wrap gap-1.5 text-[11px]">
-                    <span className="rounded-md border bg-background/70 px-2 py-0.5 font-medium">
-                      {pickTierQuota(tier)}
-                    </span>
-                    <span className="rounded-md border bg-background/70 px-2 py-0.5 font-medium">
-                      {pickTierDevices(tier)}
-                    </span>
+                    {isCurrent && (
+                      <Badge variant="emerald">{t("vip.tiers.currentBadge")}</Badge>
+                    )}
                   </div>
 
                   <ul className="space-y-2 text-xs sm:text-sm text-muted-foreground">
@@ -439,7 +445,7 @@ export function MembershipPage({
                 <Button
                   variant={tier.id === "ultra" ? "emerald" : "outline"}
                   className="w-full min-h-11"
-                  onClick={() => setCheckoutTier(membershipTierToCardTier(tier.id))}
+                  onClick={() => setCheckoutTier(cardTier)}
                 >
                   <span>{t("vip.tiers.buyBtn", { name: tName })}</span>
                   <ArrowRight className="h-4 w-4" />
