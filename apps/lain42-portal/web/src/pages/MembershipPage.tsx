@@ -25,6 +25,8 @@ import {
   type TierSpec,
 } from "../lib/api";
 import { Badge, Button, Card, Input } from "../components/ui/primitives";
+import { CardCheckoutDrawer } from "../components/CardCheckoutDrawer";
+import type { CardTier } from "../components/MembershipCard";
 
 interface MembershipPageProps {
   me: MeResponse | null;
@@ -56,6 +58,12 @@ function tierDisplayName(tier: string): string {
   }
 }
 
+function membershipTierToCardTier(id: string): CardTier {
+  if (id === "ultra") return "black";
+  if (id === "pro") return "gold";
+  return "silver";
+}
+
 function tierAccentClass(id: string): string {
   if (id === "ultra") {
     return "border-amber-500/45 bg-gradient-to-b from-amber-500/[0.07] to-card";
@@ -75,6 +83,7 @@ export function MembershipPage({
   const [dashboard, setDashboard] = useState<ReferralDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string>("");
+  const [checkoutTier, setCheckoutTier] = useState<CardTier | null>(null);
 
   const [bindCode, setBindCode] = useState<string>(() => getSavedInviteCode());
   const [bindBusy, setBindBusy] = useState(false);
@@ -227,10 +236,10 @@ export function MembershipPage({
             <Button
               variant="emerald"
               className="min-h-11"
-              onClick={() => onNavigate("vpn")}
+              onClick={() => setCheckoutTier("black")}
             >
               <Crown className="h-4 w-4" />
-              开通 / 升级会员
+              立即开通 Ultra / 升级会员
             </Button>
             {!me && (
               <Button
@@ -328,9 +337,9 @@ export function MembershipPage({
                 <Button
                   variant={t.id === "ultra" ? "emerald" : "outline"}
                   className="w-full min-h-11"
-                  onClick={() => onNavigate("vpn")}
+                  onClick={() => setCheckoutTier(membershipTierToCardTier(t.id))}
                 >
-                  <span>选购 {t.name}</span>
+                  <span>立即购买 {t.name}</span>
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Card>
@@ -728,6 +737,19 @@ export function MembershipPage({
           </div>
         ) : null}
       </section>
+
+      <CardCheckoutDrawer
+        open={checkoutTier !== null}
+        tier={checkoutTier ?? "black"}
+        me={me}
+        onClose={() => setCheckoutTier(null)}
+        onRefreshMe={() => {
+          onRefreshMe();
+          void loadData();
+        }}
+        onNeedAuth={() => onNavigate("account")}
+        onGoAccount={() => onNavigate("account")}
+      />
     </div>
   );
 }
