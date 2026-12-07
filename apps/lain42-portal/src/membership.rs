@@ -14,30 +14,56 @@ pub struct PayoutRule {
     pub share_base_url: String,
 }
 
-/// 单个会员等级定义（TOML 配置/DTO 镜像，字段对应前端展示与分润规则）。
+/// 单个会员等级定义（TOML 配置/DTO 镜像，含中英双语与结构化卡权益字段）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TierSpec {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub name_en: String,
     pub badge: String,
+    #[serde(default)]
+    pub badge_en: String,
     pub split_label: String,
+    #[serde(default)]
+    pub split_label_en: String,
     pub commission_bps: i64,
     pub platform_bps: i64,
     pub monthly_price_cny: i64,
     pub recommended_product: String,
+    #[serde(default)]
+    pub quota_label: String,
+    #[serde(default)]
+    pub quota_label_en: String,
+    #[serde(default)]
+    pub devices_label: String,
+    #[serde(default)]
+    pub devices_label_en: String,
+    #[serde(default)]
+    pub ip_type_label: String,
+    #[serde(default)]
+    pub ip_type_label_en: String,
     pub product_codes: Vec<String>,
     pub highlights: Vec<String>,
+    #[serde(default)]
+    pub highlights_en: Vec<String>,
 }
 
-/// 会员生态福利入口（TOML 配置/DTO 镜像）。
+/// 会员生态福利入口（TOML 配置/DTO 镜像，含中英双语）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PerkSpec {
     pub id: String,
     pub title: String,
+    #[serde(default)]
+    pub title_en: String,
     pub subtitle: String,
+    #[serde(default)]
+    pub subtitle_en: String,
     pub url: String,
     pub min_tier: String,
     pub badge: String,
+    #[serde(default)]
+    pub badge_en: String,
     pub external: bool,
 }
 

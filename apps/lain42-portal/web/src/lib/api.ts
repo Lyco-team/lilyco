@@ -161,23 +161,36 @@ export interface PayoutRule {
 export interface TierSpec {
   id: "plus" | "pro" | "ultra" | string;
   name: string;
+  name_en?: string;
   badge: string;
+  badge_en?: string;
   split_label: string;
+  split_label_en?: string;
   commission_bps: number;
   platform_bps: number;
   monthly_price_cny: number;
   recommended_product: string;
+  quota_label?: string;
+  quota_label_en?: string;
+  devices_label?: string;
+  devices_label_en?: string;
+  ip_type_label?: string;
+  ip_type_label_en?: string;
   product_codes: string[];
   highlights: string[];
+  highlights_en?: string[];
 }
 
 export interface PerkSpec {
   id: string;
   title: string;
+  title_en?: string;
   subtitle: string;
+  subtitle_en?: string;
   url: string;
   min_tier: string;
   badge: string;
+  badge_en?: string;
   external: boolean;
 }
 

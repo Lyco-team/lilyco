@@ -12,6 +12,7 @@ import {
   Music,
   Percent,
   Share2,
+  ShieldCheck,
   Sparkles,
   Users,
   Wallet,
@@ -21,9 +22,11 @@ import {
   getSavedInviteCode,
   type MeResponse,
   type MembershipConfig,
+  type PerkSpec,
   type ReferralDashboard,
   type TierSpec,
 } from "../lib/api";
+import { useI18n } from "../lib/i18n";
 import { Badge, Button, Card, Input } from "../components/ui/primitives";
 import { CardCheckoutDrawer } from "../components/CardCheckoutDrawer";
 import type { CardTier } from "../components/MembershipCard";
@@ -36,26 +39,6 @@ interface MembershipPageProps {
 
 function formatCny(cents: number): string {
   return `¥${(cents / 100).toFixed(2)}`;
-}
-
-function formatSplitTag(bps: number): string {
-  if (bps >= 4000) return "64 分成 · 40%";
-  if (bps >= 2000) return "82 分成 · 20%";
-  if (bps >= 1000) return "91 分成 · 10%";
-  return `${(bps / 100).toFixed(0)}%`;
-}
-
-function tierDisplayName(tier: string): string {
-  switch (tier) {
-    case "ultra":
-      return "Ultra 高级会员";
-    case "pro":
-      return "Pro 会员";
-    case "plus":
-      return "Plus 会员";
-    default:
-      return "普通用户";
-  }
 }
 
 function membershipTierToCardTier(id: string): CardTier {
@@ -79,6 +62,9 @@ export function MembershipPage({
   onRefreshMe,
   onNavigate,
 }: MembershipPageProps) {
+  const { locale, t } = useI18n();
+  const isEn = locale === "en";
+
   const [config, setConfig] = useState<MembershipConfig | null>(null);
   const [dashboard, setDashboard] = useState<ReferralDashboard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -121,6 +107,51 @@ export function MembershipPage({
     void loadData();
   }, [loadData]);
 
+  function pickTierName(tier: TierSpec): string {
+    return isEn && tier.name_en ? tier.name_en : tier.name;
+  }
+  function pickTierBadge(tier: TierSpec): string {
+    return isEn && tier.badge_en ? tier.badge_en : tier.badge;
+  }
+  function pickTierSplit(tier: TierSpec): string {
+    return isEn && tier.split_label_en ? tier.split_label_en : tier.split_label;
+  }
+  function pickTierHighlights(tier: TierSpec): string[] {
+    return isEn && tier.highlights_en?.length ? tier.highlights_en : tier.highlights;
+  }
+  function pickTierQuota(tier: TierSpec): string {
+    return isEn && tier.quota_label_en ? tier.quota_label_en : (tier.quota_label || "-");
+  }
+  function pickTierDevices(tier: TierSpec): string {
+    return isEn && tier.devices_label_en ? tier.devices_label_en : (tier.devices_label || "-");
+  }
+  function pickTierIp(tier: TierSpec): string {
+    return isEn && tier.ip_type_label_en ? tier.ip_type_label_en : (tier.ip_type_label || "-");
+  }
+  function pickPerkTitle(perk: PerkSpec): string {
+    return isEn && perk.title_en ? perk.title_en : perk.title;
+  }
+  function pickPerkSubtitle(perk: PerkSpec): string {
+    return isEn && perk.subtitle_en ? perk.subtitle_en : perk.subtitle;
+  }
+  function pickPerkBadge(perk: PerkSpec): string {
+    return isEn && perk.badge_en ? perk.badge_en : perk.badge;
+  }
+
+  function formatSplitTag(bps: number): string {
+    if (bps >= 4000) return t("vip.split.64");
+    if (bps >= 2000) return t("vip.split.82");
+    if (bps >= 1000) return t("vip.split.91");
+    return `${(bps / 100).toFixed(0)}%`;
+  }
+
+  function tierDisplayName(tier: string): string {
+    if (tier === "ultra") return t("vip.tier.ultra");
+    if (tier === "pro") return t("vip.tier.pro");
+    if (tier === "plus") return t("vip.tier.plus");
+    return t("vip.tier.free");
+  }
+
   async function copyText(key: string, text: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -146,13 +177,13 @@ export function MembershipPage({
       );
       setBindMsg({
         ok: true,
-        text: `已成功绑定推荐人：${res.referrer_username}`,
+        text: t("vip.aff.bindSuccess", { name: res.referrer_username }),
       });
       await loadData();
     } catch (err) {
       setBindMsg({
         ok: false,
-        text: err instanceof Error ? err.message : "绑定失败",
+        text: err instanceof Error ? err.message : t("vip.aff.bindFail"),
       });
     } finally {
       setBindBusy(false);
@@ -163,7 +194,7 @@ export function MembershipPage({
     e.preventDefault();
     const yuan = Number(payoutYuan);
     if (!Number.isFinite(yuan) || yuan <= 0) {
-      setPayoutMsg({ ok: false, text: "请输入有效的提现金额（元）" });
+      setPayoutMsg({ ok: false, text: t("vip.payout.invalidAmount") });
       return;
     }
     setPayoutBusy(true);
@@ -182,7 +213,7 @@ export function MembershipPage({
       );
       setPayoutMsg({
         ok: true,
-        text: res.payout.admin_note || "提现申请已提交",
+        text: res.payout.admin_note || t("vip.payout.successDefault"),
       });
       setPayoutAccount("");
       onRefreshMe();
@@ -190,7 +221,7 @@ export function MembershipPage({
     } catch (err) {
       setPayoutMsg({
         ok: false,
-        text: err instanceof Error ? err.message : "操作失败",
+        text: err instanceof Error ? err.message : t("vip.payout.failDefault"),
       });
     } finally {
       setPayoutBusy(false);
@@ -204,11 +235,75 @@ export function MembershipPage({
   }
 
   const tiers: TierSpec[] = config?.tiers || [];
-  const perks = config?.perks || [];
+  const perks: PerkSpec[] = config?.perks || [];
   const shareUrl = dashboard?.share_url || "";
-  const promoText = shareUrl
-    ? `我在用 Lain42 极速专线 + 免费 Moji 漫画 & Lyco Music 无损音乐，邀请链接：${shareUrl}`
-    : "";
+  const promoText = shareUrl ? t("vip.aff.promoTemplate", { url: shareUrl }) : "";
+
+  const plusTier = tiers.find((x) => x.id === "plus");
+  const proTier = tiers.find((x) => x.id === "pro");
+  const ultraTier = tiers.find((x) => x.id === "ultra");
+
+  const entitlementRows: {
+    label: string;
+    plus: string;
+    pro: string;
+    ultra: string;
+  }[] = [
+    {
+      label: t("vip.matrix.row.price"),
+      plus: plusTier ? `¥${plusTier.monthly_price_cny}` : "¥15",
+      pro: proTier ? `¥${proTier.monthly_price_cny}` : "¥30",
+      ultra: ultraTier ? `¥${ultraTier.monthly_price_cny}` : "¥120",
+    },
+    {
+      label: t("vip.matrix.row.quota"),
+      plus: plusTier ? pickTierQuota(plusTier) : "100 GB",
+      pro: proTier ? pickTierQuota(proTier) : "220 GB",
+      ultra: ultraTier ? pickTierQuota(ultraTier) : "1000 GB",
+    },
+    {
+      label: t("vip.matrix.row.devices"),
+      plus: plusTier ? pickTierDevices(plusTier) : "3",
+      pro: proTier ? pickTierDevices(proTier) : "5",
+      ultra: ultraTier ? pickTierDevices(ultraTier) : "10",
+    },
+    {
+      label: t("vip.matrix.row.ip"),
+      plus: plusTier ? pickTierIp(plusTier) : "-",
+      pro: proTier ? pickTierIp(proTier) : "-",
+      ultra: ultraTier ? pickTierIp(ultraTier) : "-",
+    },
+    {
+      label: t("vip.matrix.row.split"),
+      plus: plusTier ? pickTierBadge(plusTier) : "10%",
+      pro: proTier ? pickTierBadge(proTier) : "20%",
+      ultra: ultraTier ? pickTierBadge(ultraTier) : "40%",
+    },
+    {
+      label: t("vip.matrix.row.moji"),
+      plus: t("vip.matrix.included"),
+      pro: t("vip.matrix.included"),
+      ultra: t("vip.matrix.included"),
+    },
+    {
+      label: t("vip.matrix.row.music"),
+      plus: t("vip.matrix.included"),
+      pro: t("vip.matrix.included"),
+      ultra: t("vip.matrix.included"),
+    },
+    {
+      label: t("vip.matrix.row.downloads"),
+      plus: t("vip.matrix.included"),
+      pro: t("vip.matrix.included"),
+      ultra: t("vip.matrix.included"),
+    },
+    {
+      label: t("vip.matrix.row.support"),
+      plus: t("vip.matrix.support.plus"),
+      pro: t("vip.matrix.support.pro"),
+      ultra: t("vip.matrix.support.ultra"),
+    },
+  ];
 
   return (
     <div className="space-y-6 min-w-0">
@@ -217,19 +312,23 @@ export function MembershipPage({
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="emerald">会员体系 + 邀请裂变</Badge>
+              <Badge variant="emerald">{t("vip.badge.system")}</Badge>
               {dashboard && (
                 <Badge variant="outline">
-                  当前身份：{tierDisplayName(dashboard.membership_tier)}
+                  {t("vip.badge.current")}
+                  {tierDisplayName(dashboard.membership_tier)}
                 </Badge>
               )}
             </div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-              Lain42 会员福利与 VPN 分销计划
+              {t("vip.hero.title")}
             </h1>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              开通即享极速专线、Moji 免费漫画与 Lyco Music 无损音乐；邀请好友购买 VPN / 会员最高享{" "}
-              <span className="font-semibold text-foreground">64 分成（40% 实付返佣）</span>。
+              {t("vip.hero.desc.prefix")}
+              <span className="font-semibold text-foreground">
+                {t("vip.hero.desc.highlight")}
+              </span>
+              {t("vip.hero.desc.suffix")}
             </p>
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
@@ -239,7 +338,7 @@ export function MembershipPage({
               onClick={() => setCheckoutTier("black")}
             >
               <Crown className="h-4 w-4" />
-              立即开通 Ultra / 升级会员
+              {t("vip.cta.upgrade")}
             </Button>
             {!me && (
               <Button
@@ -247,7 +346,7 @@ export function MembershipPage({
                 className="min-h-11"
                 onClick={() => onNavigate("account")}
               >
-                登录查看邀请码
+                {t("vip.cta.loginCode")}
               </Button>
             )}
           </div>
@@ -257,7 +356,7 @@ export function MembershipPage({
       {loading && !config ? (
         <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin text-emerald-500" />
-          <span>加载会员与分销方案...</span>
+          <span>{t("vip.loading")}</span>
         </div>
       ) : null}
 
@@ -267,53 +366,76 @@ export function MembershipPage({
           <div>
             <h2 className="text-base sm:text-lg font-semibold flex items-center gap-2">
               <Percent className="h-4 w-4 text-emerald-500" />
-              会员等级与利润分成阶梯
+              {t("vip.tiers.title")}
             </h2>
             <p className="text-xs text-muted-foreground">
-              实付订单自动按套餐等级结算佣金，杜绝赠分套利，支持秒转站内实付积分或提现
+              {t("vip.tiers.subtitle")}
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {tiers.map((t) => {
-            const isCurrent = dashboard?.membership_tier === t.id;
-            const promoterPct = Math.round(t.commission_bps / 100);
-            const platformPct = Math.round(t.platform_bps / 100);
+          {tiers.map((tier) => {
+            const isCurrent = dashboard?.membership_tier === tier.id;
+            const promoterPct = Math.round(tier.commission_bps / 100);
+            const platformPct = Math.round(tier.platform_bps / 100);
+            const tName = pickTierName(tier);
             return (
               <Card
-                key={t.id}
-                className={`p-5 flex flex-col justify-between gap-4 transition-colors ${tierAccentClass(t.id)}`}
+                key={tier.id}
+                className={`p-5 flex flex-col justify-between gap-4 transition-colors ${tierAccentClass(tier.id)}`}
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="font-bold text-base flex items-center gap-2">
-                        {t.name}
-                        {isCurrent && <Badge variant="emerald">当前等级</Badge>}
+                      <div className="font-bold text-base flex items-center gap-2 flex-wrap">
+                        {tName}
+                        {isCurrent && (
+                          <Badge variant="emerald">{t("vip.tiers.currentBadge")}</Badge>
+                        )}
                       </div>
                       <div className="text-xs text-muted-foreground mt-0.5">
-                        {t.split_label}
+                        {pickTierSplit(tier)}
                       </div>
                     </div>
-                    <Badge variant={t.id === "ultra" ? "emerald" : "outline"}>
-                      {t.badge}
+                    <Badge variant={tier.id === "ultra" ? "emerald" : "outline"}>
+                      {pickTierBadge(tier)}
                     </Badge>
                   </div>
 
                   <div className="flex items-baseline gap-1">
                     <span className="text-2xl font-bold font-mono">
-                      ¥{t.monthly_price_cny}
+                      ¥{tier.monthly_price_cny}
                     </span>
-                    <span className="text-xs text-muted-foreground">/ 月起</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t("vip.tiers.perMonth")}
+                    </span>
+                  </div>
+
+                  {/* Quick Spec Pills */}
+                  <div className="flex flex-wrap gap-1.5 text-[11px]">
+                    <span className="rounded-md border bg-background/70 px-2 py-0.5 font-medium">
+                      {pickTierQuota(tier)}
+                    </span>
+                    <span className="rounded-md border bg-background/70 px-2 py-0.5 font-medium">
+                      {pickTierDevices(tier)}
+                    </span>
+                    <span className="rounded-md border bg-background/70 px-2 py-0.5 text-muted-foreground">
+                      {pickTierIp(tier)}
+                    </span>
                   </div>
 
                   {/* Profit split bar */}
                   <div className="space-y-1.5 rounded-lg bg-muted/60 p-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">利润分成比例</span>
+                    <div className="flex items-center justify-between text-xs gap-2">
+                      <span className="text-muted-foreground">
+                        {t("vip.tiers.splitLabel")}
+                      </span>
                       <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-                        推广 {promoterPct}% / 平台 {platformPct}%
+                        {t("vip.tiers.splitRatio", {
+                          promoter: promoterPct,
+                          platform: platformPct,
+                        })}
                       </span>
                     </div>
                     <div className="h-2 w-full rounded-full bg-background overflow-hidden">
@@ -325,7 +447,7 @@ export function MembershipPage({
                   </div>
 
                   <ul className="space-y-2 text-xs sm:text-sm text-muted-foreground">
-                    {t.highlights.map((item) => (
+                    {pickTierHighlights(tier).map((item) => (
                       <li key={item} className="flex items-start gap-2">
                         <Check className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
                         <span>{item}</span>
@@ -335,11 +457,11 @@ export function MembershipPage({
                 </div>
 
                 <Button
-                  variant={t.id === "ultra" ? "emerald" : "outline"}
+                  variant={tier.id === "ultra" ? "emerald" : "outline"}
                   className="w-full min-h-11"
-                  onClick={() => setCheckoutTier(membershipTierToCardTier(t.id))}
+                  onClick={() => setCheckoutTier(membershipTierToCardTier(tier.id))}
                 >
-                  <span>立即购买 {t.name}</span>
+                  <span>{t("vip.tiers.buyBtn", { name: tName })}</span>
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Card>
@@ -348,15 +470,95 @@ export function MembershipPage({
         </div>
       </section>
 
+      {/* Card Entitlements Comparison Matrix (Desktop Table + Mobile Stacked Cards) */}
+      {tiers.length > 0 && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-base sm:text-lg font-semibold flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-emerald-500" />
+              {t("vip.matrix.title")}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {t("vip.matrix.subtitle")}
+            </p>
+          </div>
+
+          {/* Desktop / Tablet Matrix */}
+          <Card className="hidden md:block overflow-hidden">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
+                  <th className="py-3 px-4 font-medium w-[24%]">
+                    {t("vip.matrix.col.feature")}
+                  </th>
+                  <th className="py-3 px-4 font-semibold text-foreground w-[24%]">
+                    {plusTier ? pickTierName(plusTier) : "Plus"}
+                  </th>
+                  <th className="py-3 px-4 font-semibold text-emerald-600 dark:text-emerald-400 w-[26%]">
+                    {proTier ? pickTierName(proTier) : "Pro"}
+                  </th>
+                  <th className="py-3 px-4 font-semibold text-amber-600 dark:text-amber-400 w-[26%]">
+                    {ultraTier ? pickTierName(ultraTier) : "Ultra"}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {entitlementRows.map((row) => (
+                  <tr key={row.label} className="hover:bg-muted/20 transition-colors">
+                    <td className="py-3 px-4 text-xs font-medium text-muted-foreground">
+                      {row.label}
+                    </td>
+                    <td className="py-3 px-4 text-xs">{row.plus}</td>
+                    <td className="py-3 px-4 text-xs font-medium">{row.pro}</td>
+                    <td className="py-3 px-4 text-xs font-semibold text-foreground">
+                      {row.ultra}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+
+          {/* Mobile Stacked Entitlements */}
+          <div className="grid grid-cols-1 gap-2 md:hidden">
+            {entitlementRows.map((row) => (
+              <Card key={row.label} className="p-3.5 space-y-2">
+                <div className="text-xs font-semibold text-foreground">
+                  {row.label}
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-[11px]">
+                  <div className="rounded-lg bg-muted/50 p-2">
+                    <div className="text-muted-foreground mb-0.5">Plus</div>
+                    <div className="font-medium break-words">{row.plus}</div>
+                  </div>
+                  <div className="rounded-lg bg-emerald-500/10 p-2">
+                    <div className="text-emerald-600 dark:text-emerald-400 mb-0.5">
+                      Pro
+                    </div>
+                    <div className="font-medium break-words">{row.pro}</div>
+                  </div>
+                  <div className="rounded-lg bg-amber-500/10 p-2">
+                    <div className="text-amber-600 dark:text-amber-400 mb-0.5">
+                      Ultra
+                    </div>
+                    <div className="font-semibold break-words">{row.ultra}</div>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Member Ecosystem Perks: Moji Manga & Lyco Music */}
       <section className="space-y-3">
         <div>
           <h2 className="text-base sm:text-lg font-semibold flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-emerald-500" />
-            会员专属生态福利
+            {t("vip.perks.title")}
           </h2>
           <p className="text-xs text-muted-foreground">
-            一站式畅享免费漫画、无损音乐与高速开发资源
+            {t("vip.perks.subtitle")}
           </p>
         </div>
 
@@ -370,13 +572,15 @@ export function MembershipPage({
                   </div>
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-sm">{perk.title}</span>
+                      <span className="font-semibold text-sm">
+                        {pickPerkTitle(perk)}
+                      </span>
                       <Badge variant="outline" className="text-[10px]">
-                        {perk.badge}
+                        {pickPerkBadge(perk)}
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      {perk.subtitle}
+                      {pickPerkSubtitle(perk)}
                     </p>
                   </div>
                 </div>
@@ -422,10 +626,10 @@ export function MembershipPage({
           <div>
             <h2 className="text-base sm:text-lg font-semibold flex items-center gap-2">
               <Share2 className="h-4 w-4 text-emerald-500" />
-              我的邀请裂变与分销账本
+              {t("vip.aff.title")}
             </h2>
             <p className="text-xs text-muted-foreground">
-              分享专属邀请链接，好友注册并实付购买任意 VPN 套餐即自动返佣入账
+              {t("vip.aff.subtitle")}
             </p>
           </div>
         </div>
@@ -433,16 +637,16 @@ export function MembershipPage({
         {!me ? (
           <Card className="p-6 text-center space-y-3">
             <Users className="h-8 w-8 mx-auto text-emerald-500" />
-            <div className="font-semibold">登录后获取专属邀请码与 64 分成返佣链接</div>
+            <div className="font-semibold">{t("vip.aff.guestTitle")}</div>
             <p className="text-xs text-muted-foreground max-w-md mx-auto">
-              无需审核，注册账号即可成为推广员，实时查看邀请下级、每一笔分润流水并随时提现或秒转站内积分。
+              {t("vip.aff.guestDesc")}
             </p>
             <Button
               variant="emerald"
               className="min-h-11"
               onClick={() => onNavigate("account")}
             >
-              前往登录 / 注册
+              {t("vip.aff.guestBtn")}
             </Button>
           </Card>
         ) : dashboard ? (
@@ -452,7 +656,7 @@ export function MembershipPage({
               <Card className="p-4 space-y-1">
                 <div className="text-xs text-muted-foreground flex items-center gap-1.5">
                   <Users className="h-3.5 w-3.5 text-emerald-500" />
-                  累计邀请好友
+                  {t("vip.aff.metric.invited")}
                 </div>
                 <div className="text-2xl font-bold font-mono">
                   {dashboard.invited_count}
@@ -461,7 +665,7 @@ export function MembershipPage({
               <Card className="p-4 space-y-1">
                 <div className="text-xs text-muted-foreground flex items-center gap-1.5">
                   <Wallet className="h-3.5 w-3.5 text-emerald-500" />
-                  可提现佣金余额
+                  {t("vip.aff.metric.balance")}
                 </div>
                 <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
                   {formatCny(dashboard.profile.commission_balance_cents)}
@@ -470,7 +674,7 @@ export function MembershipPage({
               <Card className="p-4 space-y-1">
                 <div className="text-xs text-muted-foreground flex items-center gap-1.5">
                   <Crown className="h-3.5 w-3.5 text-emerald-500" />
-                  累计已赚返佣
+                  {t("vip.aff.metric.total")}
                 </div>
                 <div className="text-2xl font-bold font-mono">
                   {formatCny(dashboard.profile.total_earned_cents)}
@@ -484,7 +688,7 @@ export function MembershipPage({
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-semibold text-sm flex items-center gap-2">
                     <Link2 className="h-4 w-4 text-emerald-500" />
-                    专属邀请码与推广链接
+                    {t("vip.aff.codeTitle")}
                   </div>
                   <Badge variant="emerald" className="font-mono">
                     {dashboard.profile.invite_code}
@@ -504,7 +708,7 @@ export function MembershipPage({
                     ) : (
                       <Copy className="h-4 w-4" />
                     )}
-                    {copiedKey === "link" ? "已复制链接" : "复制邀请链接"}
+                    {copiedKey === "link" ? t("vip.aff.copiedLink") : t("vip.aff.copyLink")}
                   </Button>
                   <Button
                     variant="outline"
@@ -516,7 +720,7 @@ export function MembershipPage({
                     ) : (
                       <Share2 className="h-4 w-4" />
                     )}
-                    {copiedKey === "promo" ? "已复制文案" : "复制推广文案"}
+                    {copiedKey === "promo" ? t("vip.aff.copiedPromo") : t("vip.aff.copyPromo")}
                   </Button>
                 </div>
 
@@ -524,7 +728,7 @@ export function MembershipPage({
                 <div className="pt-3 border-t space-y-2">
                   {dashboard.referrer_username ? (
                     <div className="text-xs text-muted-foreground">
-                      我的推荐人：
+                      {t("vip.aff.myReferrer")}
                       <span className="font-semibold text-foreground ml-1">
                         {dashboard.referrer_username}
                       </span>
@@ -532,13 +736,13 @@ export function MembershipPage({
                   ) : (
                     <form onSubmit={handleBindReferrer} className="space-y-2">
                       <div className="text-xs text-muted-foreground">
-                        补填推荐人邀请码（绑定后不可更改）：
+                        {t("vip.aff.bindLabel")}
                       </div>
                       <div className="flex flex-col sm:flex-row gap-2">
                         <Input
                           value={bindCode}
                           onChange={(e) => setBindCode(e.target.value)}
-                          placeholder="输入邀请码（如 L42XXXX）"
+                          placeholder={t("vip.aff.bindPlaceholder")}
                           className="min-h-11 flex-1"
                         />
                         <Button
@@ -547,7 +751,7 @@ export function MembershipPage({
                           className="min-h-11 shrink-0"
                           disabled={bindBusy}
                         >
-                          {bindBusy ? "绑定中..." : "绑定推荐人"}
+                          {bindBusy ? t("vip.aff.binding") : t("vip.aff.bindBtn")}
                         </Button>
                       </div>
                       {bindMsg && (
@@ -568,16 +772,16 @@ export function MembershipPage({
               <Card className="p-4 sm:p-5 space-y-3">
                 <div className="font-semibold text-sm flex items-center gap-2">
                   <Wallet className="h-4 w-4 text-emerald-500" />
-                  佣金提现 / 秒转实付积分
+                  {t("vip.payout.title")}
                 </div>
                 <form onSubmit={handlePayout} className="space-y-3">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {(
                       [
-                        { id: "points", label: "转实付积分" },
-                        { id: "alipay", label: "支付宝" },
-                        { id: "bank", label: "银行卡" },
-                        { id: "usdt", label: "USDT" },
+                        { id: "points", label: t("vip.payout.points") },
+                        { id: "alipay", label: t("vip.payout.alipay") },
+                        { id: "bank", label: t("vip.payout.bank") },
+                        { id: "usdt", label: t("vip.payout.usdt") },
                       ] as const
                     ).map((m) => (
                       <button
@@ -598,7 +802,9 @@ export function MembershipPage({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div className="space-y-1">
                       <label className="text-xs text-muted-foreground">
-                        金额（人民币元，{payoutMethod === "points" ? "最低 ¥1" : "最低 ¥10"}）
+                        {payoutMethod === "points"
+                          ? t("vip.payout.amountLabelPoints")
+                          : t("vip.payout.amountLabelCash")}
                       </label>
                       <Input
                         type="number"
@@ -613,20 +819,20 @@ export function MembershipPage({
                       <div className="space-y-1">
                         <label className="text-xs text-muted-foreground">
                           {payoutMethod === "alipay"
-                            ? "支付宝账号"
+                            ? t("vip.payout.alipayLabel")
                             : payoutMethod === "bank"
-                            ? "银行卡号 + 持卡人姓名"
-                            : "USDT (TRC20) 地址"}
+                            ? t("vip.payout.bankLabel")
+                            : t("vip.payout.usdtLabel")}
                         </label>
                         <Input
                           value={payoutAccount}
                           onChange={(e) => setPayoutAccount(e.target.value)}
                           placeholder={
                             payoutMethod === "alipay"
-                              ? "手机号或邮箱"
+                              ? t("vip.payout.alipayPlaceholder")
                               : payoutMethod === "bank"
-                              ? "卡号 / 姓名 / 开户行"
-                              : "T... 钱包地址"
+                              ? t("vip.payout.bankPlaceholder")
+                              : t("vip.payout.usdtPlaceholder")
                           }
                           className="min-h-11"
                         />
@@ -641,10 +847,18 @@ export function MembershipPage({
                     disabled={payoutBusy}
                   >
                     {payoutBusy
-                      ? "处理中..."
+                      ? t("vip.payout.submitting")
                       : payoutMethod === "points"
-                      ? `立即转为 ${Math.max(0, Math.round(Number(payoutYuan || 0) * (config?.payout.points_per_yuan || 10)))} 实付积分`
-                      : "提交提现申请"}
+                      ? t("vip.payout.submitPoints", {
+                          pts: Math.max(
+                            0,
+                            Math.round(
+                              Number(payoutYuan || 0) *
+                                (config?.payout.points_per_yuan || 10)
+                            )
+                          ),
+                        })
+                      : t("vip.payout.submitCash")}
                   </Button>
                   {payoutMsg && (
                     <div
@@ -659,13 +873,15 @@ export function MembershipPage({
               </Card>
             </div>
 
-            {/* Commission & Payout Ledgers (Mobile-friendly Card Lists) */}
+            {/* Commission & Payout Ledgers */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <Card className="p-4 sm:p-5 space-y-3">
-                <div className="font-semibold text-sm">最近返佣流水</div>
+                <div className="font-semibold text-sm">
+                  {t("vip.ledger.commissions")}
+                </div>
                 {dashboard.commissions.length === 0 ? (
                   <div className="py-6 text-center text-xs text-muted-foreground">
-                    暂无返佣记录，分享邀请链接给好友即可开始获得 64/82/91 分成
+                    {t("vip.ledger.commissionsEmpty")}
                   </div>
                 ) : (
                   <div className="divide-y">
@@ -676,7 +892,9 @@ export function MembershipPage({
                       >
                         <div className="min-w-0 space-y-0.5">
                           <div className="font-medium truncate">
-                            {c.buyer_username || `用户#${c.buyer_user_id}`} · {c.product_code}
+                            {c.buyer_username ||
+                              `${t("vip.ledger.userPrefix")}${c.buyer_user_id}`}{" "}
+                            · {c.product_code}
                           </div>
                           <div className="text-muted-foreground font-mono truncate">
                             {c.order_no} · {formatSplitTag(c.commission_bps)}
@@ -687,7 +905,9 @@ export function MembershipPage({
                             +{formatCny(c.commission_cents)}
                           </div>
                           <div className="text-[11px] text-muted-foreground">
-                            订单 {formatCny(c.order_amount_cents)}
+                            {t("vip.ledger.orderAmount", {
+                              amount: formatCny(c.order_amount_cents),
+                            })}
                           </div>
                         </div>
                       </div>
@@ -697,10 +917,12 @@ export function MembershipPage({
               </Card>
 
               <Card className="p-4 sm:p-5 space-y-3">
-                <div className="font-semibold text-sm">提现 / 转积分记录</div>
+                <div className="font-semibold text-sm">
+                  {t("vip.ledger.payouts")}
+                </div>
                 {dashboard.payouts.length === 0 ? (
                   <div className="py-6 text-center text-xs text-muted-foreground">
-                    暂无提现或转积分记录
+                    {t("vip.ledger.payoutsEmpty")}
                   </div>
                 ) : (
                   <div className="divide-y">

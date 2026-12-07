@@ -82,7 +82,7 @@ const MossStudioPage = lazy(() =>
   }))
 );
 
-type NavGroup = "core" | "perks" | "assets" | "admin";
+type NavGroup = "guest" | "user" | "developer" | "admin";
 
 interface NavItem {
   id: string;
@@ -90,31 +90,36 @@ interface NavItem {
   label: string;
   shortLabel?: string;
   group: NavGroup;
+  badgeKey?: string;
   badge?: string;
   icon: React.ReactNode;
 }
 
 const NAV_GROUPS: { id: NavGroup; label: string }[] = [
-  { id: "core", label: "核心服务" },
-  { id: "perks", label: "福利与工具" },
-  { id: "assets", label: "我的资产" },
-  { id: "admin", label: "运营后台" },
+  { id: "guest", label: "访客与探索" },
+  { id: "user", label: "用户中心" },
+  { id: "developer", label: "开发者" },
+  { id: "admin", label: "管理员" },
 ];
 
 const NAV_ITEMS: NavItem[] = [
-  { id: "home", path: "/", label: "总览面板", shortLabel: "总览", group: "core", icon: <LayoutDashboard className="h-4 w-4" /> },
-  { id: "membership", path: "/membership", label: "会员与分销", shortLabel: "会员", group: "core", badge: "64分成", icon: <Crown className="h-4 w-4" /> },
-  { id: "vpn", path: "/vpn", label: "极速专线", shortLabel: "专线", group: "core", icon: <Globe className="h-4 w-4" /> },
-  { id: "shop", path: "/shop", label: "积分商城", shortLabel: "商城", group: "core", icon: <ShoppingBag className="h-4 w-4" /> },
-  { id: "models", path: "/models", label: "AI 模型中转", shortLabel: "AI", group: "core", icon: <Cpu className="h-4 w-4" /> },
-  { id: "downloads", path: "/downloads", label: "免费下载库", shortLabel: "下载", group: "perks", badge: "1000+", icon: <Download className="h-4 w-4" /> },
-  { id: "moss", path: "/moss", label: "MOSS 绘梦", shortLabel: "绘梦", group: "perks", badge: "10分/张", icon: <WandSparkles className="h-4 w-4" /> },
-  { id: "tool", path: "/tool", label: "开发者工具", shortLabel: "工具", group: "perks", icon: <Wrench className="h-4 w-4" /> },
-  { id: "campus", path: "/campus", label: "校园服务", shortLabel: "校园", group: "perks", icon: <GraduationCap className="h-4 w-4" /> },
-  { id: "account", path: "/account", label: "账户与工单", shortLabel: "我的", group: "assets", icon: <User className="h-4 w-4" /> },
-  { id: "api-keys", path: "/api-keys", label: "API Key", shortLabel: "密钥", group: "assets", icon: <KeyRound className="h-4 w-4" /> },
-  { id: "account-pool", path: "/account-pool", label: "我的账号池", shortLabel: "账号池", group: "assets", icon: <Wallet className="h-4 w-4" /> },
-  { id: "my-agent", path: "/my-agent", label: "我的 Agent", shortLabel: "Agent", group: "assets", icon: <Sparkles className="h-4 w-4" /> },
+  // 访客与探索
+  { id: "home", path: "/", label: "总览面板", shortLabel: "总览", group: "guest", icon: <LayoutDashboard className="h-4 w-4" /> },
+  { id: "vpn", path: "/vpn", label: "极速专线", shortLabel: "专线", group: "guest", icon: <Globe className="h-4 w-4" /> },
+  { id: "shop", path: "/shop", label: "积分商城", shortLabel: "商城", group: "guest", icon: <ShoppingBag className="h-4 w-4" /> },
+  { id: "downloads", path: "/downloads", label: "免费下载库", shortLabel: "下载", group: "guest", badge: "1000+", icon: <Download className="h-4 w-4" /> },
+  { id: "campus", path: "/campus", label: "校园服务", shortLabel: "校园", group: "guest", icon: <GraduationCap className="h-4 w-4" /> },
+  // 用户中心（含会员等级、卡权益与分销子资源）
+  { id: "account", path: "/account", label: "账户与工单", shortLabel: "我的", group: "user", icon: <User className="h-4 w-4" /> },
+  { id: "membership", path: "/membership", label: "会员与分销", shortLabel: "会员", group: "user", badgeKey: "badge.split64", icon: <Crown className="h-4 w-4" /> },
+  { id: "account-pool", path: "/account-pool", label: "我的账号池", shortLabel: "账号池", group: "user", icon: <Wallet className="h-4 w-4" /> },
+  { id: "my-agent", path: "/my-agent", label: "我的 Agent", shortLabel: "Agent", group: "user", icon: <Sparkles className="h-4 w-4" /> },
+  { id: "moss", path: "/moss", label: "MOSS 绘梦", shortLabel: "绘梦", group: "user", badgeKey: "badge.mossPrice", icon: <WandSparkles className="h-4 w-4" /> },
+  // 开发者
+  { id: "models", path: "/models", label: "AI 模型中转", shortLabel: "AI", group: "developer", icon: <Cpu className="h-4 w-4" /> },
+  { id: "api-keys", path: "/api-keys", label: "API Key", shortLabel: "密钥", group: "developer", icon: <KeyRound className="h-4 w-4" /> },
+  { id: "tool", path: "/tool", label: "开发者工具", shortLabel: "工具", group: "developer", icon: <Wrench className="h-4 w-4" /> },
+  // 管理员
   { id: "admin", path: "/admin", label: "运营管理", shortLabel: "运营", group: "admin", icon: <BarChart3 className="h-4 w-4" /> },
 ];
 
@@ -279,9 +284,9 @@ export function App() {
                       </span>
                       {!collapsed && <span className="truncate">{labelText}</span>}
                     </span>
-                    {!collapsed && item.badge && (
+                    {!collapsed && (item.badgeKey || item.badge) && (
                       <span className="shrink-0 rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
-                        {item.badge}
+                        {item.badgeKey ? i18n.t(item.badgeKey) : item.badge}
                       </span>
                     )}
                   </button>
@@ -295,7 +300,7 @@ export function App() {
         {!collapsed && (
           <div className="space-y-1 pt-1 border-t">
             <div className="px-3 pt-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground/80">
-              会员生态福利
+              {i18n.t("perks.section")}
             </div>
             <a
               href="https://moji.lilyco42.top"
@@ -305,7 +310,7 @@ export function App() {
             >
               <span className="flex items-center gap-2.5 truncate">
                 <BookOpen className="h-4 w-4 text-emerald-500 shrink-0" />
-                <span className="truncate">Moji 免费漫画</span>
+                <span className="truncate">{i18n.t("perks.moji")}</span>
               </span>
               <ExternalLink className="h-3 w-3 shrink-0 opacity-60" />
             </a>
@@ -317,7 +322,7 @@ export function App() {
             >
               <span className="flex items-center gap-2.5 truncate">
                 <Music className="h-4 w-4 text-emerald-500 shrink-0" />
-                <span className="truncate">Lyco Music 无损音乐</span>
+                <span className="truncate">{i18n.t("perks.music")}</span>
               </span>
               <ExternalLink className="h-3 w-3 shrink-0 opacity-60" />
             </a>
@@ -332,7 +337,7 @@ export function App() {
           className="flex items-center justify-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
         >
           <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
-          {!collapsed && <span className="truncate">经典版 lain42.top</span>}
+          {!collapsed && <span className="truncate">{i18n.t("classic.switch")}</span>}
         </a>
       </div>
     </div>
@@ -370,13 +375,13 @@ export function App() {
           <div className="relative z-10 max-h-[82vh] overflow-y-auto rounded-t-2xl border-t bg-[var(--rail)] p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl animate-rise">
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30" />
             <div className="flex items-center justify-between pb-3 border-b">
-              <div className="font-semibold text-sm">全部功能与会员福利</div>
+              <div className="font-semibold text-sm">{i18n.t("mobile.sheet.title")}</div>
               <Button
                 variant="ghost"
                 size="icon"
                 className="min-h-11 min-w-11"
                 onClick={() => setMobileMoreOpen(false)}
-                aria-label="关闭菜单"
+                aria-label="Close"
               >
                 <X className="h-5 w-5" />
               </Button>
@@ -389,11 +394,12 @@ export function App() {
                 return (
                   <div key={grp.id}>
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
-                      {grp.label}
+                      {i18n.t(`group.${grp.id}`, grp.label)}
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       {items.map((item) => {
                         const active = tab === item.id;
+                        const labelText = i18n.t(`nav.${item.id}`, item.label);
                         return (
                           <button
                             key={item.id}
@@ -407,11 +413,11 @@ export function App() {
                           >
                             <span className="flex items-center gap-2 min-w-0">
                               <span className="shrink-0">{item.icon}</span>
-                              <span className="truncate">{item.label}</span>
+                              <span className="truncate">{labelText}</span>
                             </span>
-                            {item.badge && (
+                            {(item.badgeKey || item.badge) && (
                               <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
-                                {item.badge}
+                                {item.badgeKey ? i18n.t(item.badgeKey) : item.badge}
                               </span>
                             )}
                           </button>
@@ -425,7 +431,7 @@ export function App() {
               {/* 外部生态福利 */}
               <div>
                 <div className="mb-2 text-xs font-medium text-muted-foreground">
-                  会员免费福利直达
+                  {i18n.t("mobile.perks.title")}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <a
@@ -436,7 +442,7 @@ export function App() {
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <BookOpen className="h-4 w-4 text-emerald-500 shrink-0" />
-                      <span className="truncate">Moji 漫画</span>
+                      <span className="truncate">{i18n.t("perks.moji")}</span>
                     </span>
                     <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" />
                   </a>
@@ -448,7 +454,7 @@ export function App() {
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <Music className="h-4 w-4 text-emerald-500 shrink-0" />
-                      <span className="truncate">Lyco Music</span>
+                      <span className="truncate">{i18n.t("perks.music")}</span>
                     </span>
                     <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" />
                   </a>
@@ -542,7 +548,7 @@ export function App() {
                   {me.points.paid_balance}
                 </span>
                 <span className="text-muted-foreground hidden sm:inline shrink-0">
-                  付费 / {me.points.bonus_balance} 赠
+                  {i18n.t("wallet.paidBonus", { bonus: me.points.bonus_balance })}
                 </span>
                 <span className="border-l pl-1.5 sm:pl-2 font-medium truncate">
                   {me.username}
@@ -556,7 +562,7 @@ export function App() {
                 onClick={() => navigate("account")}
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>登录</span>
+                <span>{i18n.t("auth.login")}</span>
               </Button>
             )}
 
@@ -594,7 +600,7 @@ export function App() {
             fallback={
               <div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin text-emerald-500" />
-                <span>正在加载模块...</span>
+                <span>{i18n.t("loading.module")}</span>
               </div>
             }
           >
@@ -661,7 +667,7 @@ export function App() {
             © {new Date().getFullYear()} Lain42 Cloud ·{" "}
             {import.meta.env.VITE_BRAND_HOST ||
               (import.meta.env.VITE_PUBLIC_BASE ? "lain42.top" : "dev.lain42.top")}{" "}
-            商业化会员控制台
+            {i18n.t("footer.tagline")}
           </div>
           <div className="flex items-center gap-4">
             <a
@@ -670,7 +676,7 @@ export function App() {
               rel="noreferrer"
               className="hover:text-foreground transition-colors"
             >
-              Moji 免费漫画
+              {i18n.t("perks.moji")}
             </a>
             <a
               href="https://lain42.top/lyco-music/"
@@ -678,13 +684,13 @@ export function App() {
               rel="noreferrer"
               className="hover:text-foreground transition-colors"
             >
-              Lyco Music
+              {i18n.t("perks.music")}
             </a>
             <a
               href="https://lain42.top/"
               className="hover:text-foreground transition-colors"
             >
-              经典版 lain42.top
+              {i18n.t("classic.switch")}
             </a>
           </div>
         </footer>
