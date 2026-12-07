@@ -443,19 +443,22 @@ export function CardCheckoutDrawer({
                   </ul>
                 </div>
 
-                {/* Right: Cycle Picker + Instant Checkout (First screen on Mobile!) */}
-                <div className="space-y-3.5">
-                  {/* Mobile compact summary pill */}
-                  <div className="flex md:hidden items-center justify-between rounded-lg border bg-muted/40 px-3 py-2 text-xs">
-                    <span className="font-medium text-foreground">
-                      {opt.quotaText} · {opt.durationText}
-                    </span>
-                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      ¥{opt.priceCny}
-                    </span>
+                {/* Right: Cycle Picker + Instant Checkout (First screen on Mobile with compact metallic card!) */}
+                <div className="space-y-3">
+                  {/* Mobile sleek metallic mini-card — luxury feel without pushing pay button offscreen */}
+                  <div className="md:hidden max-w-[248px] mx-auto">
+                    <MembershipCard
+                      tier={cfg.tier}
+                      title={`${cfg.title} · ${opt.cycleLabel}`}
+                      holder={(me?.username || "YOUR PASS").toUpperCase()}
+                      cardNo={cfg.cardNo}
+                      expiresText={`¥${opt.priceCny} / ${opt.durationText}`}
+                      quotaText={opt.quotaText}
+                      compact
+                    />
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     <div className="text-xs font-semibold text-muted-foreground">
                       1. 选择订阅周期
                     </div>
