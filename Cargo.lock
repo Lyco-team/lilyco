@@ -2759,7 +2759,7 @@ dependencies = [
 
 [[package]]
 name = "lilyco-game"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "alox-48",
  "axum",
@@ -2775,6 +2775,7 @@ dependencies = [
  "toml 0.8.23",
  "tower-http",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
