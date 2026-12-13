@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod accel;
 #[cfg(feature = "auth")]
 pub mod auth;
 pub mod config;
@@ -132,7 +133,7 @@ impl Api {
                     .route("/docs/", get(page))
             }
         };
-        Ok(self
+        let router = self
             .router
             .merge(docs)
             .route("/healthz", get(|| async { StatusCode::NO_CONTENT }))
@@ -147,7 +148,8 @@ impl Api {
             .layer(tower::limit::GlobalConcurrencyLimitLayer::new(
                 max_in_flight,
             ))
-            .with_state(state))
+            .with_state(state);
+        Ok(accel::apply(router, &config.http.accel))
     }
 }
 

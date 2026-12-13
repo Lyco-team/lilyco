@@ -30,6 +30,32 @@ pub struct Http {
     pub max_in_flight: NonZeroUsize,
     #[serde(default)]
     pub docs_renderer: DocsRenderer,
+    #[serde(default)]
+    pub accel: WebAccel,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct WebAccel {
+    /// Enable HTTP response compression (zstd + brotli + gzip).
+    pub compression: bool,
+    /// Optional static SPA directory with precompressed (.zst/.br/.gz), tiered caching, and WebP negotiation.
+    pub static_dir: Option<PathBuf>,
+    /// Serve sibling `.webp` images when the client sends `Accept: image/webp`.
+    pub webp_negotiation: bool,
+    /// Optional HTTP/3 (QUIC) `Alt-Svc` header value, e.g. `h3=":443"; ma=86400`.
+    pub http3_alt_svc: Option<String>,
+}
+
+impl Default for WebAccel {
+    fn default() -> Self {
+        Self {
+            compression: true,
+            static_dir: None,
+            webp_negotiation: true,
+            http3_alt_svc: None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -164,6 +190,15 @@ impl Config {
                 .parent()
                 .unwrap_or_else(|| Path::new("."))
                 .join(&config.storage.path);
+        }
+        if let Some(static_dir) = &config.http.accel.static_dir
+            && static_dir.is_relative()
+        {
+            config.http.accel.static_dir = Some(
+                path.parent()
+                    .unwrap_or_else(|| Path::new("."))
+                    .join(static_dir),
+            );
         }
         Ok(config)
     }
