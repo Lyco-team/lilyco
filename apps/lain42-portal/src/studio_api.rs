@@ -341,11 +341,23 @@ async fn login(
     State(st): State<Arc<AppState>>,
     Json(req): Json<AuthReq>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
-    let username = req.username.trim();
-    let pw_hash = hash_password(&st.license_secret, username, &req.password);
+    let identifier = req.username.trim();
+    // 登录标识既可以是用户名，也可以是已绑定邮箱；邮箱查询不区分大小写。
+    let username = if identifier.contains('@') {
+        st.db
+            .find_user_by_email(identifier)
+            .await
+            .ok()
+            .flatten()
+            .map(|u| u.username)
+            .unwrap_or_else(|| identifier.to_string())
+    } else {
+        identifier.to_string()
+    };
+    let pw_hash = hash_password(&st.license_secret, &username, &req.password);
     let user = st
         .db
-        .studio_login(username, &pw_hash, &req.password)
+        .studio_login(&username, &pw_hash, &req.password)
         .await
         .map_err(|e| err(StatusCode::UNAUTHORIZED, e.to_string()))?;
     let now = lilyco_license::current_unix_secs();

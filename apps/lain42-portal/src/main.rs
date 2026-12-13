@@ -269,6 +269,64 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn login_accepts_username_or_bound_email() {
+        let db = PortalDb::open(":memory:").await.unwrap();
+        let state = Arc::new(AppState {
+            db,
+            env_name: "test".into(),
+            license_secret: "unit-test-secret".into(),
+            admin_secret: None,
+            static_dir: None,
+            pay_config_dir: None,
+        });
+        let password = studio_api::hash_password(&state.license_secret, "emailuser", "fixturepass");
+        state
+            .db
+            .studio_register("emailuser", &password, "EmailUser@Example.test")
+            .await
+            .unwrap();
+        let app = build_router(state);
+        for identifier in ["emailuser", "emailuser@example.test", "EMAILUSER@EXAMPLE.TEST"] {
+            let login = app
+                .clone()
+                .oneshot(
+                    Request::post("/studio/api/login")
+                        .header("content-type", "application/json")
+                        .body(Body::from(
+                            serde_json::json!({
+                                "username": identifier,
+                                "password": "fixturepass"
+                            })
+                            .to_string(),
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(login.status(), StatusCode::OK, "identifier={identifier}");
+            let body: serde_json::Value = serde_json::from_slice(
+                &login.into_body().collect().await.unwrap().to_bytes(),
+            )
+            .unwrap();
+            assert_eq!(body["username"], "emailuser");
+        }
+        // 密码错误时仍应拒绝，避免邮箱路径绕过口令校验。
+        let bad = app
+            .clone()
+            .oneshot(
+                Request::post("/studio/api/login")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        r#"{"username":"emailuser@example.test","password":"wrongpass"}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(bad.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
     async fn studio_billing_register_afdian_alipay_purchase_and_redeem_e2e() {
         let app = test_app().await;
 

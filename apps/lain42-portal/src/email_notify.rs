@@ -80,6 +80,8 @@ fn send_via_resend(cfg: &ResendConfig, to: &str, subject: &str, text: &str) -> R
     let resp = ureq::post("https://api.resend.com/emails")
         .header("Authorization", &format!("Bearer {}", cfg.api_key))
         .header("Content-Type", "application/json")
+        // Resend 前端有 Cloudflare 校验：默认 ureq UA 会被 403/422 拦截。
+        .header("User-Agent", "lain42-portal/1.0")
         .send_json(&payload)
         .map_err(|e| format!("邮件网关请求失败: {e}"))?;
     if resp.status().as_u16() >= 400 {

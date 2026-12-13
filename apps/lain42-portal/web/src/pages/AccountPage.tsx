@@ -351,14 +351,20 @@ export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
           <form onSubmit={handleAuth} className="space-y-4">
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-muted-foreground">
-                用户名
+                {authMode === "register" ? "用户名" : "用户名 / 邮箱"}
               </label>
               <Input
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="输入用户名"
+                placeholder={authMode === "register" ? "输入用户名" : "输入用户名或已绑定邮箱"}
+                autoComplete="username"
               />
+              {authMode === "login" && (
+                <p className="text-[11px] text-muted-foreground">
+                  用户名和邮箱都可以登录；邮箱需先在账户中心绑定。
+                </p>
+              )}
             </div>
 
             {authMode === "register" && (
