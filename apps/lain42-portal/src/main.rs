@@ -5,7 +5,7 @@ mod db;
 mod mirror;
 mod proxy_health;
 mod routes;
-mod studio_api;
+mod studio;
 mod visitor_region;
 
 use std::sync::Arc;
@@ -225,7 +225,7 @@ mod tests {
             pay_config_dir: None,
         });
         let password =
-            studio_api::hash_password(&state.license_secret, "lilyco42ovo", "fixturepass");
+            studio::hash_password(&state.license_secret, "lilyco42ovo", "fixturepass");
         state
             .db
             .studio_register("lilyco42ovo", &password, "admin@example.test")

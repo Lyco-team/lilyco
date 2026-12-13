@@ -20,7 +20,7 @@ use tower_http::cors::CorsLayer;
 use tower_http::services::ServeDir;
 
 use crate::db::{AiModel, Announcement, DbHealth, PortalDb};
-use crate::studio_api::studio_router;
+use crate::studio::studio_router;
 
 pub(crate) use self::downloads::check_admin_access;
 use self::downloads::{

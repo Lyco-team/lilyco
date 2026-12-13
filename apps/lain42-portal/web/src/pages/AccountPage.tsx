@@ -29,10 +29,14 @@ interface AccountPageProps {
 }
 
 export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
-  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [authMode, setAuthMode] = useState<"login" | "register" | "reset">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [resetNewPass, setResetNewPass] = useState("");
+  const [resetBusy, setResetBusy] = useState(false);
   const [authMsg, setAuthMsg] = useState<{ ok: boolean; msg: string } | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
 
@@ -100,6 +104,55 @@ export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
     onRefreshMe();
   }
 
+  async function handleSendResetCode() {
+    if (!resetEmail.trim()) {
+      setAuthMsg({ ok: false, msg: "请先输入已绑定的邮箱地址" });
+      return;
+    }
+    setResetBusy(true);
+    setAuthMsg(null);
+    try {
+      const res = await apiFetch<{ message?: string }>("/studio/api/email/code", {
+        method: "POST",
+        body: JSON.stringify({ email: resetEmail.trim(), purpose: "reset" }),
+      });
+      setAuthMsg({ ok: true, msg: res.message || "验证码已发送，请查收邮箱" });
+    } catch (err) {
+      setAuthMsg({ ok: false, msg: err instanceof Error ? err.message : "发送失败" });
+    } finally {
+      setResetBusy(false);
+    }
+  }
+
+  async function handleConfirmReset(e: React.FormEvent) {
+    e.preventDefault();
+    setResetBusy(true);
+    setAuthMsg(null);
+    try {
+      const res = await apiFetch<{ username?: string; message?: string }>(
+        "/studio/api/account/password/reset",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            email: resetEmail.trim(),
+            code: resetCode.trim(),
+            new_password: resetNewPass,
+          }),
+        }
+      );
+      if (res.username) setUsername(res.username);
+      setPassword("");
+      setResetCode("");
+      setResetNewPass("");
+      setAuthMode("login");
+      setAuthMsg({ ok: true, msg: res.message || "密码已重置，请用新密码登录" });
+    } catch (err) {
+      setAuthMsg({ ok: false, msg: err instanceof Error ? err.message : "重置失败" });
+    } finally {
+      setResetBusy(false);
+    }
+  }
+
   async function handleContact(e: React.FormEvent) {
     e.preventDefault();
     if (!contactBody.trim()) {
@@ -159,7 +212,7 @@ export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
 
       {!me ? (
         <Card className="max-w-md p-6 space-y-5">
-          <div className="flex gap-2 border-b pb-3">
+          <div className="flex flex-wrap gap-2 border-b pb-3">
             <Button
               size="sm"
               variant={authMode === "login" ? "default" : "ghost"}
@@ -180,72 +233,166 @@ export function AccountPage({ me, onRefreshMe }: AccountPageProps) {
             >
               注册新账号
             </Button>
+            <Button
+              size="sm"
+              variant={authMode === "reset" ? "default" : "ghost"}
+              onClick={() => {
+                setAuthMode("reset");
+                setAuthMsg(null);
+              }}
+            >
+              找回密码
+            </Button>
           </div>
 
-          <form onSubmit={handleAuth} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">
-                用户名
-              </label>
-              <Input
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="输入用户名"
-              />
-            </div>
-
-            {authMode === "register" && (
+          {authMode === "reset" ? (
+            <form onSubmit={handleConfirmReset} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-muted-foreground">
-                  邮箱（可选，用于找回密码与通知）
+                  已绑定邮箱
+                </label>
+                <div className="flex gap-2">
+                  <Input
+                    required
+                    type="email"
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="min-w-0 flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="shrink-0"
+                    disabled={resetBusy}
+                    onClick={handleSendResetCode}
+                  >
+                    发送验证码
+                  </Button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  6 位邮箱验证码
                 </label>
                 <Input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  required
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={resetCode}
+                  onChange={(e) => setResetCode(e.target.value)}
+                  placeholder="输入邮件中的 6 位验证码"
                 />
               </div>
-            )}
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">
-                密码
-              </label>
-              <Input
-                required
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="输入密码"
-              />
-            </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  新密码（至少 8 位）
+                </label>
+                <Input
+                  required
+                  type="password"
+                  value={resetNewPass}
+                  onChange={(e) => setResetNewPass(e.target.value)}
+                  placeholder="输入新密码"
+                />
+              </div>
 
-            {authMsg && (
-              <p
-                className={`text-xs ${
-                  authMsg.ok ? "text-emerald-500" : "text-destructive"
-                }`}
+              {authMsg && (
+                <p
+                  className={`text-xs ${
+                    authMsg.ok ? "text-emerald-500" : "text-destructive"
+                  }`}
+                >
+                  {authMsg.msg}
+                </p>
+              )}
+
+              <Button
+                type="submit"
+                variant="emerald"
+                className="w-full"
+                disabled={resetBusy}
               >
-                {authMsg.msg}
-              </p>
-            )}
+                <KeyRound className="h-4 w-4" />
+                {resetBusy ? "处理中..." : "确认重置密码"}
+              </Button>
+            </form>
+          ) : (
+            <form onSubmit={handleAuth} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  {authMode === "register" ? "用户名" : "用户名 / 邮箱"}
+                </label>
+                <Input
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder={
+                    authMode === "register" ? "输入用户名" : "输入用户名或已绑定邮箱"
+                  }
+                  autoComplete="username"
+                />
+                {authMode === "login" && (
+                  <p className="text-[11px] text-muted-foreground">
+                    用户名和邮箱都可以登录；邮箱需先在账户中心绑定。
+                  </p>
+                )}
+              </div>
 
-            <Button
-              type="submit"
-              variant="emerald"
-              className="w-full"
-              disabled={authBusy}
-            >
-              <KeyRound className="h-4 w-4" />
-              {authBusy
-                ? "处理中..."
-                : authMode === "login"
-                ? "立即登录"
-                : "注册并登录"}
-            </Button>
-          </form>
+              {authMode === "register" && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-muted-foreground">
+                    邮箱（可选，用于找回密码与通知）
+                  </label>
+                  <Input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                  />
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  密码
+                </label>
+                <Input
+                  required
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="输入密码"
+                />
+              </div>
+
+              {authMsg && (
+                <p
+                  className={`text-xs ${
+                    authMsg.ok ? "text-emerald-500" : "text-destructive"
+                  }`}
+                >
+                  {authMsg.msg}
+                </p>
+              )}
+
+              <Button
+                type="submit"
+                variant="emerald"
+                className="w-full"
+                disabled={authBusy}
+              >
+                <KeyRound className="h-4 w-4" />
+                {authBusy
+                  ? "处理中..."
+                  : authMode === "login"
+                  ? "立即登录"
+                  : "注册并登录"}
+              </Button>
+            </form>
+          )}
         </Card>
       ) : (
         <>

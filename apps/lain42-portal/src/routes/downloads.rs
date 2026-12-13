@@ -232,8 +232,8 @@ pub(super) async fn api_analytics_event(
 }
 
 pub(crate) fn check_admin_access(st: &AppState, headers: &axum::http::HeaderMap) -> Result<(), (StatusCode, String)> {
-    let is_secret_ok = crate::studio_api::check_admin_secret(st, headers);
-    let is_admin_user = crate::studio_api::admin_session_username(st, headers).is_some();
+    let is_secret_ok = crate::studio::check_admin_secret(st, headers);
+    let is_admin_user = crate::studio::admin_session_username(st, headers).is_some();
     if !is_secret_ok && !is_admin_user {
         return Err((StatusCode::FORBIDDEN, "仅管理员可执行该操作".to_string()));
     }
@@ -301,7 +301,7 @@ pub(super) async fn api_admin_reset_password(
         return Err((StatusCode::BAD_REQUEST, "新密码至少需要 8 位".to_string()));
     }
     let uname = req.username.trim().to_ascii_lowercase();
-    let hash = crate::studio_api::hash_password(&st.license_secret, &uname, &req.new_password);
+    let hash = crate::studio::hash_password(&st.license_secret, &uname, &req.new_password);
     let updated = st
         .db
         .admin_reset_password(&uname, &hash)
@@ -386,7 +386,7 @@ pub(super) async fn api_admin_update_quark(
     headers: axum::http::HeaderMap,
     Json(req): Json<AdminQuarkReq>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    if !crate::studio_api::check_admin_secret(&st, &headers) {
+    if !crate::studio::check_admin_secret(&st, &headers) {
         return Err((StatusCode::UNAUTHORIZED, "unauthorized".to_string()));
     }
     let updated = st

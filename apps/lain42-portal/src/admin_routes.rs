@@ -174,7 +174,7 @@ async fn visit(
     headers: HeaderMap,
     Json(req): Json<VisitRequest>,
 ) -> Result<StatusCode, ApiError> {
-    let username = crate::studio_api::extract_username(&headers, &st.license_secret).ok();
+    let username = crate::studio::extract_username(&headers, &st.license_secret).ok();
     let country =
         peer.and_then(|Extension(ConnectInfo(addr))| crate::visitor_region::lookup(addr.ip()));
     st.db
@@ -288,7 +288,7 @@ async fn catalog_comparison(
     headers: HeaderMap,
 ) -> Result<Json<CatalogComparison>, (StatusCode, String)> {
     check_admin_access(&st, &headers)?;
-    let dev = serde_json::from_value(crate::studio_api::catalog_json()).map_err(|_| {
+    let dev = serde_json::from_value(crate::studio::catalog_json()).map_err(|_| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
             "无法读取 dev 商品目录".into(),

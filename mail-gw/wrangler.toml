@@ -1,0 +1,26 @@
+name = "mail-gw"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+workers_dev = true
+
+# workers.dev 在国内被封（服务器把 *.workers.dev 解析到 202.160.129.36），
+# 所以挂在已有可达的 Cloudflare 主机名上。路径级路由比 `dl.lilyco42.top/*` 更具体，
+# 只会截走 /mailgw/* 前缀，不影响下载网关原有路径。
+routes = [
+  { pattern = "dl.lilyco42.top/mailgw/*", zone_name = "lilyco42.top" }
+]
+
+[vars]
+DEFAULT_FROM = "no-reply@send.lilyco42.top"
+DEFAULT_FROM_NAME = "lilyco42"
+DEFAULT_REPLY_TO = "support@lilyco42.top"
+ALLOWED_FROM_DOMAIN = "send.lilyco42.top"
+MAX_BODY_BYTES = "262144"
+
+# 必须是文件里最后一个「表」，否则后面的键会被并进这个表里
+[[send_email]]
+name = "EMAIL"
+
+[observability]
+enabled = true
