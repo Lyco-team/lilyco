@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+  <title>冒险王 × Lilyco · 2D 横版 ARPG 商业化 MVP</title>
+  <style>
+    :root {
+      --bg: #141824;
+      --panel: #1b2235;
+      --stroke: #2f3b59;
+      --ink: #faf7d9;
+      --muted: #9fb0d0;
+      --teal: #4aa9a4;
+      --gold: #f2c047;
+      --coral: #c45c66;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font-family: "Inter", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+    }
+    .shell { max-width: 1120px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; padding: 12px 16px;
+      background: var(--panel); border: 1px solid var(--stroke); border-radius: 16px;
+    }
+    h1 { margin: 0; font-size: 19px; letter-spacing: 0.02em; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .main-grid { display: grid; grid-template-columns: 1fr 310px; gap: 14px; align-items: start; }
+    @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+    .stage-wrap {
+      position: relative; background: #0d1220; border: 1px solid var(--stroke);
+      border-radius: 18px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+    .hud-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; padding: 10px 14px;
+      background: rgba(16, 22, 38, 0.92); border-top: 1px solid var(--stroke); font-size: 13px;
+    }
+    .hud-stats { display: flex; gap: 14px; flex-wrap: wrap; font-family: ui-monospace, monospace; }
+    .pill {
+      padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 12px;
+      background: rgba(255,255,255,0.08);
+    }
+    .pill.gold { background: rgba(242, 192, 71, 0.2); color: var(--gold); }
+    .pill.teal { background: rgba(74, 169, 164, 0.2); color: #8fcdda; }
+    .btn {
+      min-height: 36px; padding: 0 14px; border-radius: 999px;
+      border: 1px solid var(--stroke); background: #242e48; color: var(--ink);
+      font-size: 12.5px; font-weight: 700; cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-gold { background: linear-gradient(135deg, #f2c047, #d69d2c); color: #1a2138; border: 0; }
+    .btn-teal { background: var(--teal); color: #0f1b24; border: 0; }
+    .side { display: grid; gap: 12px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--stroke);
+      border-radius: 16px; padding: 14px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 14px; }
+    .pass-card {
+      border-radius: 14px; padding: 14px;
+      background: linear-gradient(135deg, #1d1d22, #2b261b 60%, #4d3c19);
+      border: 1px solid rgba(242, 192, 71, 0.65); color: #fff6df;
+    }
+    .pass-card.ultra {
+      background: linear-gradient(135deg, #101218, #1d2638 60%, #20494b);
+      border-color: #4aa9a4;
+    }
+    input {
+      width: 100%; min-height: 36px; padding: 0 10px; border-radius: 10px;
+      border: 1px solid var(--stroke); background: #121828; color: var(--ink);
+      font-size: 13px; margin-bottom: 8px;
+    }
+    .lb { display: grid; gap: 6px; max-height: 210px; overflow: auto; }
+    .lb-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 7px 10px; border-radius: 10px; background: rgba(255,255,255,0.04);
+      font-size: 12px;
+    }
+    .openui-pre {
+      margin: 6px 0 0; padding: 8px 10px; border-radius: 10px;
+      background: rgba(0,0,0,0.35); color: #8fcdda; font-family: ui-monospace, monospace;
+      font-size: 11px; white-space: pre-wrap;
+    }
+    .touch-controls {
+      display: none; gap: 8px; justify-content: space-between; padding: 10px 14px;
+      background: #121828; border-top: 1px solid var(--stroke);
+    }
+    @media (max-width: 900px) { .touch-controls { display: flex; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div>
+        <h1>⚔️ 冒险王 × Lilyco · 2D 横版 ARPG MVP</h1>
+        <div class="sub">WASD / 方向键移动 · Space 跳跃 · J / 鼠标左键 斩击 · Shift 冲刺 · 云存档直连 rapid-server SQLite</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-teal" id="saveBtn">☁️ 云存档 (SQLite)</button>
+        <a class="btn" href="/docs" target="_blank">OpenAPI ↗</a>
+      </div>
+    </header>
+
+    <div class="main-grid">
+      <div class="stage-wrap">
+        <canvas id="game" width="960" height="540"></canvas>
+        <div class="touch-controls">
+          <div style="display:flex;gap:8px;">
+            <button class="btn" ontouchstart="keys.left=true" ontouchend="keys.left=false">◀</button>
+            <button class="btn" ontouchstart="keys.right=true" ontouchend="keys.right=false">▶</button>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-teal" onclick="tryJump()">跳跃</button>
+            <button class="btn btn-gold" onclick="trySlash()">斩击</button>
+          </div>
+        </div>
+        <div class="hud-bar">
+          <div class="hud-stats">
+            <span class="pill teal" id="hudLv">LV.1 剑士</span>
+            <span class="pill gold" id="hudGold">GOLD 0</span>
+            <span class="pill" id="hudKills">KILLS 0</span>
+            <span class="pill" id="hudPass">PASS: FREE</span>
+          </div>
+          <span class="sub" id="saveStatus">未存档</span>
+        </div>
+      </div>
+
+      <aside class="side">
+        <div class="card">
+          <h3>冒险者档案（rapid-server CRUD）</h3>
+          <input id="nickInput" value="星海冒险者" placeholder="输入冒险者昵称" />
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-teal" style="flex:1;justify-content:center;" id="saveBtn2">保存进度</button>
+            <button class="btn" id="refreshBtn">刷新榜单</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>商业化战令演示（MetallicPassCard）</h3>
+          <div class="pass-card" id="passPreview">
+            <div style="font-size:11px;letter-spacing:0.18em;opacity:0.8;">LILYCO SEASON PASS</div>
+            <div style="font-size:16px;font-weight:800;margin:4px 0;">黄金冒险战令 · 2× 金币 & 金色剑气</div>
+            <div style="font-size:12px;opacity:0.85;margin-bottom:10px;">演示商业化闭环：激活后实时改变角色剑气特效、双倍收益并持久化至 SQLite</div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-gold" onclick="setPass('gold')">激活 Gold 战令</button>
+              <button class="btn btn-teal" onclick="setPass('ultra')">升级 Ultra</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>全服排行榜（SQLite 实时读取）</h3>
+          <div class="lb" id="leaderboard">
+            <div class="sub">暂无云存档，斩杀史莱姆后点击「云存档」上榜！</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>OpenUI GM 流（/api/gm-stream）</h3>
+          <pre class="openui-pre" id="gmPre">连接中…</pre>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const GROUND_Y = 465;
+
+    const keys = { left: false, right: false };
+    let playerId = null;
+    const state = {
+      level: 1, exp: 0, gold: 0, kills: 0, pass_tier: 'free',
+      x: 160, y: GROUND_Y - 46, vx: 0, vy: 0, facing: 1,
+      jumps: 0, slashTimer: 0, dashTimer: 0, invuln: 0, hp: 100
+    };
+
+    const platforms = [
+      { x: 180, y: 355, w: 180, h: 16 },
+      { x: 460, y: 285, w: 200, h: 16 },
+      { x: 710, y: 365, w: 170, h: 16 },
+    ];
+
+    let mobs = [];
+    let coins = [];
+    let floats = [];
+    let particles = [];
+
+    function spawnMob() {
+      const fromRight = Math.random() > 0.3;
+      const isGoblin = Math.random() > 0.55;
+      mobs.push({
+        x: fromRight ? W + 20 : -20,
+        y: GROUND_Y - (isGoblin ? 42 : 30),
+        w: isGoblin ? 34 : 32,
+        h: isGoblin ? 42 : 30,
+        hp: isGoblin ? 60 + state.level * 12 : 35 + state.level * 8,
+        maxHp: isGoblin ? 60 + state.level * 12 : 35 + state.level * 8,
+        speed: isGoblin ? 1.55 : 1.15,
+        kind: isGoblin ? 'goblin' : 'slime',
+        hitFlash: 0,
+        vx: 0,
+      });
+    }
+    for (let i = 0; i < 4; i++) spawnMob();
+
+    function tryJump() {
+      if (state.jumps < 2) {
+        state.vy = -12.8;
+        state.jumps++;
+        for (let i = 0; i < 6; i++) {
+          particles.push({ x: state.x + 16, y: state.y + 44, vx: (Math.random()-0.5)*4, vy: Math.random()*2, life: 18, color: '#faf7d9' });
+        }
+      }
+    }
+
+    function trySlash() {
+      if (state.slashTimer > 4) return;
+      state.slashTimer = 14;
+      const reach = state.pass_tier === 'ultra' ? 92 : state.pass_tier === 'gold' ? 78 : 66;
+      const hx = state.facing > 0 ? state.x + 24 : state.x - reach + 8;
+      const hy = state.y - 6;
+      const mult = state.pass_tier === 'ultra' ? 2 : state.pass_tier === 'gold' ? 1.5 : 1;
+
+      for (const m of mobs) {
+        if (m.x + m.w > hx && m.x < hx + reach && m.y + m.h > hy && m.y < hy + 56) {
+          const crit = Math.random() < 0.28;
+          const dmg = Math.round((24 + state.level * 5) * mult * (crit ? 1.7 : 1));
+          m.hp -= dmg;
+          m.hitFlash = 8;
+          m.vx = state.facing * 7;
+          floats.push({
+            x: m.x + m.w / 2, y: m.y, vy: -1.8, life: 36,
+            text: crit ? `CRIT -${dmg}!` : `-${dmg}`,
+            color: crit ? '#f2c047' : '#ffffff'
+          });
+          if (m.hp <= 0) {
+            state.kills++;
+            const goldGain = Math.round((m.kind === 'goblin' ? 18 : 10) * (state.pass_tier === 'free' ? 1 : 2));
+            const expGain = Math.round((m.kind === 'goblin' ? 26 : 16) * (state.pass_tier === 'free' ? 1 : 1.5));
+            coins.push({ x: m.x + 14, y: m.y + 10, vy: -6, gold: goldGain });
+            state.exp += expGain;
+            const need = state.level * 100;
+            if (state.exp >= need) {
+              state.exp -= need;
+              state.level++;
+              floats.push({ x: state.x + 16, y: state.y - 20, vy: -1.2, life: 60, text: `LEVEL UP! LV.${state.level}`, color: '#4aa9a4' });
+            }
+          }
+        }
+      }
+      mobs = mobs.filter(m => m.hp > 0);
+      while (mobs.length < 4) spawnMob();
+      updateHud();
+    }
+
+    function setPass(tier) {
+      state.pass_tier = tier;
+      const el = document.getElementById('passPreview');
+      el.classList.toggle('ultra', tier === 'ultra');
+      floats.push({ x: state.x + 16, y: state.y - 26, vy: -1, life: 55, text: `激活 ${tier.toUpperCase()} 战令!`, color: '#f2c047' });
+      updateHud();
+      saveProgress();
+    }
+
+    function updateHud() {
+      document.getElementById('hudLv').textContent = `LV.${state.level} 剑士 (${state.exp}/${state.level*100})`;
+      document.getElementById('hudGold').textContent = `GOLD ${state.gold}`;
+      document.getElementById('hudKills').textContent = `KILLS ${state.kills}`;
+      document.getElementById('hudPass').textContent = `PASS: ${state.pass_tier.toUpperCase()}`;
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = true;
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
+      if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'Space') { e.preventDefault(); tryJump(); }
+      if (e.code === 'KeyJ' || e.code === 'KeyZ') trySlash();
+      if (e.code === 'ShiftLeft' || e.code === 'KeyK') { state.dashTimer = 10; state.vx = state.facing * 11; }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = false;
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = false;
+    });
+    canvas.addEventListener('mousedown', trySlash);
+
+    function step() {
+      if (state.dashTimer > 0) {
+        state.dashTimer--;
+      } else {
+        if (keys.left) { state.vx = -5.2; state.facing = -1; }
+        else if (keys.right) { state.vx = 5.2; state.facing = 1; }
+        else state.vx *= 0.72;
+      }
+      state.vy += 0.65;
+      state.x = Math.max(16, Math.min(W - 48, state.x + state.vx));
+      const prevBottom = state.y + 46;
+      state.y += state.vy;
+
+      // Platform collision
+      if (state.vy >= 0) {
+        for (const p of platforms) {
+          if (state.x + 28 > p.x && state.x + 4 < p.x + p.w && prevBottom <= p.y + 4 && state.y + 46 >= p.y) {
+            state.y = p.y - 46;
+            state.vy = 0;
+            state.jumps = 0;
+          }
+        }
+      }
+      if (state.y + 46 >= GROUND_Y) {
+        state.y = GROUND_Y - 46;
+        state.vy = 0;
+        state.jumps = 0;
+      }
+      if (state.slashTimer > 0) state.slashTimer--;
+
+      for (const m of mobs) {
+        const dir = state.x > m.x ? 1 : -1;
+        m.x += dir * m.speed + m.vx;
+        m.vx *= 0.8;
+        if (m.hitFlash > 0) m.hitFlash--;
+      }
+
+      for (const c of coins) {
+        c.vy += 0.45;
+        c.y = Math.min(GROUND_Y - 12, c.y + c.vy);
+        if (Math.hypot((state.x + 16) - c.x, (state.y + 24) - c.y) < 38) {
+          state.gold += c.gold;
+          c.collected = true;
+          floats.push({ x: c.x, y: c.y - 8, vy: -1.3, life: 32, text: `+${c.gold}G`, color: '#f2c047' });
+          updateHud();
+        }
+      }
+      coins = coins.filter(c => !c.collected);
+      floats.forEach(f => { f.y += f.vy; f.life--; });
+      floats = floats.filter(f => f.life > 0);
+      particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.life--; });
+      particles = particles.filter(p => p.life > 0);
+    }
+
+    function draw() {
+      // Iris twilight gradient sky
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, '#162040');
+      grad.addColorStop(0.65, '#3a325c');
+      grad.addColorStop(1, '#1c243b');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Moon & mountains
+      ctx.fillStyle = 'rgba(255, 224, 152, 0.85)';
+      ctx.beginPath(); ctx.arc(780, 110, 44, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#242b4a';
+      ctx.beginPath(); ctx.moveTo(0, GROUND_Y); ctx.lineTo(180, 290); ctx.lineTo(390, GROUND_Y); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(310, GROUND_Y); ctx.lineTo(580, 240); ctx.lineTo(860, GROUND_Y); ctx.fill();
+
+      // Ground & platforms
+      ctx.fillStyle = '#2a3954';
+      ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+      ctx.fillStyle = '#4aa9a4';
+      ctx.fillRect(0, GROUND_Y, W, 6);
+      for (const p of platforms) {
+        ctx.fillStyle = '#2d3c5c';
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = '#c3ce5f';
+        ctx.fillRect(p.x, p.y, p.w, 4);
+      }
+
+      // Coins
+      for (const c of coins) {
+        ctx.fillStyle = '#f2c047';
+        ctx.beginPath(); ctx.arc(c.x, c.y, 7, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Mobs
+      for (const m of mobs) {
+        ctx.fillStyle = m.hitFlash > 0 ? '#ffffff' : (m.kind === 'goblin' ? '#c45c66' : '#4aa9a4');
+        ctx.beginPath();
+        ctx.roundRect(m.x, m.y, m.w, m.h, 10);
+        ctx.fill();
+        // Eyes
+        ctx.fillStyle = '#141824';
+        ctx.fillRect(m.x + 8, m.y + 10, 5, 5);
+        ctx.fillRect(m.x + m.w - 13, m.y + 10, 5, 5);
+        // HP bar
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fillRect(m.x, m.y - 8, m.w, 4);
+        ctx.fillStyle = '#c3ce5f';
+        ctx.fillRect(m.x, m.y - 8, m.w * Math.max(0, m.hp / m.maxHp), 4);
+      }
+
+      // Hero
+      ctx.fillStyle = state.pass_tier === 'ultra' ? '#4aa9a4' : state.pass_tier === 'gold' ? '#f2c047' : '#faf7d9';
+      ctx.beginPath(); ctx.roundRect(state.x, state.y, 32, 46, 8); ctx.fill();
+      ctx.fillStyle = '#283c5f';
+      ctx.fillRect(state.x + (state.facing > 0 ? 18 : 6), state.y + 10, 8, 6);
+
+      // Slash arc
+      if (state.slashTimer > 0) {
+        ctx.strokeStyle = state.pass_tier === 'ultra' ? '#8fcdda' : state.pass_tier === 'gold' ? '#f2c047' : '#faf7d9';
+        ctx.lineWidth = state.pass_tier === 'free' ? 5 : 8;
+        ctx.beginPath();
+        const cx = state.x + 16 + state.facing * 26;
+        const cy = state.y + 22;
+        if (state.facing > 0) ctx.arc(cx, cy, 34, -1.1, 1.1);
+        else ctx.arc(cx, cy, 34, Math.PI - 1.1, Math.PI + 1.1);
+        ctx.stroke();
+      }
+
+      // Particles & floating numbers
+      for (const p of particles) {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, 4, 4);
+      }
+      ctx.font = 'bold 14px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      for (const f of floats) {
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.text, f.x, f.y);
+      }
+    }
+
+    function loop() { step(); draw(); requestAnimationFrame(loop); }
+    loop();
+
+    async function saveProgress() {
+      const nickname = document.getElementById('nickInput').value.trim() || '星海冒险者';
+      const payload = {
+        nickname,
+        job_class: '星夜剑士',
+        level: state.level,
+        exp: state.exp,
+        gold: state.gold,
+        kills: state.kills,
+        pass_tier: state.pass_tier,
+      };
+      const url = playerId ? `/api/adventurers/${playerId}` : '/api/adventurers';
+      const method = playerId ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const rec = await res.json();
+        playerId = rec.id;
+        document.getElementById('saveStatus').textContent = `已云存档 #${rec.id} (SQLite)`;
+        await loadLeaderboard();
+      }
+    }
+
+    async function loadLeaderboard() {
+      const res = await fetch('/api/adventurers?after=0');
+      const page = await res.json();
+      const sorted = [...page.items].sort((a, b) => b.data.gold - a.data.gold);
+      const lb = document.getElementById('leaderboard');
+      lb.innerHTML = sorted.length === 0
+        ? '<div class="sub">暂无云存档，点击「云存档」立刻上榜！</div>'
+        : sorted.map((r, i) => `
+            <div class="lb-row">
+              <span><strong>#${i + 1} ${r.data.nickname}</strong> · LV.${r.data.level}</span>
+              <span style="color:#f2c047;font-family:monospace;">${r.data.gold}G · ${r.data.pass_tier.toUpperCase()}</span>
+            </div>
+          `).join('');
+    }
+
+    document.getElementById('saveBtn').onclick = saveProgress;
+    document.getElementById('saveBtn2').onclick = saveProgress;
+    document.getElementById('refreshBtn').onclick = loadLeaderboard;
+
+    // Connect OpenUI GM Stream
+    const es = new EventSource('/api/gm-stream');
+    es.addEventListener('open_ui', (ev) => {
+      const chunk = JSON.parse(ev.data);
+      document.getElementById('gmPre').textContent = chunk.source;
+      if (!chunk.streaming) es.close();
+    });
+
+    updateHud();
+    loadLeaderboard();
+  </script>
+</body>
+</html>
