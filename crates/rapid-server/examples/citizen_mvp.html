@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Lilyco · 1000 人模拟身份信息管理系统 (MVP)</title>
+  <style>
+    :root {
+      --moji-rail: #171717;
+      --moji-inset: #1c1c1c;
+      --moji-canvas: #212121;
+      --moji-control: #262626;
+      --moji-hover: #2a2a2a;
+      --moji-line: #383838;
+      --moji-muted: #b4b4b4;
+      --moji-text: #ececec;
+      --accent: #4aa9a4;
+      --ease-ripple: cubic-bezier(0.77, 0, 0.17, 1.02);
+    }
+    [data-mode="light"] {
+      --moji-rail: #f5f5f5;
+      --moji-inset: #f8f8f8;
+      --moji-canvas: #ffffff;
+      --moji-control: #f2f2f2;
+      --moji-hover: #ebebeb;
+      --moji-line: #dcdcdc;
+      --moji-muted: #585858;
+      --moji-text: #191919;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Inter", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+      background: var(--moji-canvas);
+      color: var(--moji-text);
+      min-height: 100dvh;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px; padding-bottom: 18px;
+      border-bottom: 1px solid var(--moji-line);
+    }
+    h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    .sub { font-size: 13px; color: var(--moji-muted); margin-top: 4px; }
+    .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      position: relative; overflow: hidden; isolation: isolate;
+      min-height: 40px; padding: 0 16px; border-radius: 999px;
+      border: 1px solid var(--moji-line); background: var(--moji-control);
+      color: var(--moji-text); font-size: 13px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      text-decoration: none;
+    }
+    .btn-primary { background: #faf7d9; color: #283c5f; border-color: #faf7d9; }
+    .btn-primary::before {
+      content: ""; position: absolute; inset: -25%; border-radius: 9999px;
+      background: var(--accent); transform: scale(0);
+      transition: transform .38s var(--ease-ripple); z-index: -1;
+    }
+    .btn-primary:hover::before { transform: scale(1.25); }
+    .btn-primary:hover { color: #fff; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 18px 0; }
+    .card {
+      background: var(--moji-inset); border: 1px solid var(--moji-line);
+      border-radius: 14px; padding: 14px 16px;
+    }
+    .stat-v { font-family: ui-monospace, monospace; font-size: 24px; font-weight: 800; }
+    .stat-l { font-size: 12px; color: var(--moji-muted); margin-top: 2px; }
+    .openui-box {
+      display: none; margin: 16px 0; padding: 16px; border-radius: 14px;
+      background: #1a243d; color: #faf7d9; border: 1px solid #4aa9a4;
+    }
+    .openui-box.active { display: block; }
+    .progress-track { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; margin: 10px 0; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #4aa9a4, #c3ce5f); transition: width .18s ease; }
+    .openui-code {
+      margin: 8px 0 0; padding: 10px 12px; border-radius: 10px;
+      background: rgba(0,0,0,0.35); font-family: ui-monospace, monospace;
+      font-size: 12px; white-space: pre-wrap; color: #8fcdda;
+    }
+    .form-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px; margin-top: 10px;
+    }
+    input, select {
+      min-height: 40px; padding: 0 12px; border-radius: 10px;
+      border: 1px solid var(--moji-line); background: var(--moji-control);
+      color: var(--moji-text); font-size: 14px;
+    }
+    .list { display: grid; gap: 8px; margin-top: 14px; }
+    .row {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; padding: 12px 14px; border-radius: 12px;
+      background: var(--moji-inset); border: 1px solid var(--moji-line);
+    }
+    .row:hover { background: var(--moji-hover); }
+    .tag {
+      font-size: 11px; padding: 2px 8px; border-radius: 999px;
+      background: rgba(74, 169, 164, 0.16); color: #4aa9a4; font-weight: 600;
+    }
+    .tag.archived { background: rgba(196, 92, 102, 0.16); color: #df7d81; }
+    .muted { color: var(--moji-muted); font-size: 13px; }
+  </style>
+</head>
+<body data-mode="dark">
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Lilyco · 模拟公民身份信息管理系统 (MVP)</h1>
+        <div class="sub">rapid-core + rapid-server (SQLite / OpenAPI / OpenUI SSE) + Moji UI</div>
+      </div>
+      <div class="bar">
+        <button class="btn btn-primary" id="seedBtn">一键写入 1000 模拟用户 (OpenUI SSE)</button>
+        <a class="btn" href="/docs" target="_blank">OpenAPI 文档 ↗</a>
+        <button class="btn" id="modeBtn">切换浅/深色</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card"><div class="stat-v" id="loadedCount">0</div><div class="stat-l">当前已加载条数（游标分页 25/页）</div></div>
+      <div class="card"><div class="stat-v" id="engineStatus">SQLite</div><div class="stat-l">存储引擎（TOML 零代码切 Postgres/Turso）</div></div>
+      <div class="card"><div class="stat-v" id="sseStatus">待命</div><div class="stat-l">OpenUI Lang SSE 推送状态</div></div>
+    </div>
+
+    <div class="openui-box" id="openuiBox">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong id="openuiTitle">OpenUI Lang 流式推送中…</strong>
+        <span style="font-family:monospace;font-size:12px;" id="openuiPct">0%</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <pre class="openui-code" id="openuiCode"></pre>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700;font-size:14px;">单条录入（POST /api/citizens · 自动触发 rapid-core 强校验）</div>
+      <form id="createForm" class="form-row">
+        <input name="citizen_code" placeholder="编号 如 CN-01-9001" required />
+        <input name="name" placeholder="模拟姓名" required />
+        <input name="region" placeholder="大区 如 华北-京城" required />
+        <input name="occupation" placeholder="职业 如 星图测绘师" required />
+        <select name="status">
+          <option value="active">active</option>
+          <option value="archived">archived</option>
+        </select>
+        <button class="btn btn-primary" type="submit">录入数据库</button>
+      </form>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;gap:10px;flex-wrap:wrap;">
+      <strong>名册列表（GET /api/citizens?after=）</strong>
+      <input id="filterInput" placeholder="在已加载记录中筛选姓名/区域/编号…" style="width:min(100%,280px);" />
+    </div>
+
+    <div class="list" id="list"></div>
+    <div style="margin-top:16px;text-align:center;">
+      <button class="btn" id="moreBtn" style="display:none;">加载下一页</button>
+    </div>
+  </div>
+
+  <script>
+    let items = [];
+    let nextCursor = null;
+
+    async function loadPage(after = 0) {
+      const res = await fetch('/api/citizens?after=' + after);
+      const page = await res.json();
+      items = after === 0 ? page.items : items.concat(page.items);
+      nextCursor = page.next;
+      render();
+    }
+
+    function render() {
+      const q = document.getElementById('filterInput').value.trim().toLowerCase();
+      const filtered = q
+        ? items.filter(r => JSON.stringify(r.data).toLowerCase().includes(q))
+        : items;
+      document.getElementById('loadedCount').textContent = items.length;
+      const list = document.getElementById('list');
+      list.innerHTML = filtered.length === 0
+        ? '<div class="row muted">暂无数据，点击右上角「一键写入 1000 模拟用户」或手动录入一条。</div>'
+        : filtered.map(r => `
+            <div class="row">
+              <div>
+                <strong>#${r.id} ${r.data.name}</strong>
+                <span class="muted" style="margin-left:8px;font-family:monospace;">${r.data.citizen_code}</span>
+                <div class="muted" style="margin-top:3px;">${r.data.region} · ${r.data.occupation}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="tag ${r.data.status}">${r.data.status}</span>
+                <button class="btn" style="min-height:32px;padding:0 12px;font-size:12px;" onclick="delRow(${r.id})">删除</button>
+              </div>
+            </div>
+          `).join('');
+      const moreBtn = document.getElementById('moreBtn');
+      moreBtn.style.display = nextCursor ? 'inline-flex' : 'none';
+      if (nextCursor) moreBtn.textContent = `加载下一页 (after=${nextCursor})`;
+    }
+
+    async function delRow(id) {
+      await fetch('/api/citizens/' + id, { method: 'DELETE' });
+      items = items.filter(x => x.id !== id);
+      render();
+    }
+
+    document.getElementById('moreBtn').onclick = () => { if (nextCursor) loadPage(nextCursor); };
+    document.getElementById('filterInput').oninput = render;
+    document.getElementById('modeBtn').onclick = () => {
+      const b = document.body;
+      b.dataset.mode = b.dataset.mode === 'dark' ? 'light' : 'dark';
+    };
+
+    document.getElementById('createForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const body = Object.fromEntries(fd.entries());
+      const res = await fetch('/api/citizens', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        alert('校验失败: ' + await res.text());
+        return;
+      }
+      e.target.reset();
+      await loadPage(0);
+    };
+
+    document.getElementById('seedBtn').onclick = () => {
+      const box = document.getElementById('openuiBox');
+      const fill = document.getElementById('progressFill');
+      const code = document.getElementById('openuiCode');
+      const pctEl = document.getElementById('openuiPct');
+      const sseStatus = document.getElementById('sseStatus');
+      box.classList.add('active');
+      sseStatus.textContent = '流式写入中';
+      const es = new EventSource('/api/seed-stream');
+      es.addEventListener('open_ui', (ev) => {
+        const chunk = JSON.parse(ev.data);
+        code.textContent = chunk.source;
+        const m = chunk.source.match(/(\d+)%/);
+        if (m) {
+          fill.style.width = m[1] + '%';
+          pctEl.textContent = m[1] + '%';
+        }
+        if (!chunk.streaming) {
+          es.close();
+          sseStatus.textContent = '已完成 1000 条';
+          document.getElementById('openuiTitle').textContent = 'OpenUI Lang 推送完成（已真实写入 SQLite）';
+          loadPage(0);
+        }
+      });
+    };
+
+    loadPage(0);
+  </script>
+</body>
+</html>
