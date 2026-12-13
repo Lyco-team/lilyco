@@ -41,6 +41,8 @@ jobs:
           path: site/dist
 
   deploy:
+    # Feature branches validate the site build but must never deploy production Pages.
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-24.04
     environment:
