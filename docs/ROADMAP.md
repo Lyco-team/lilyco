@@ -27,7 +27,7 @@
 
 ## 近期重点（v0.4）
 
-- [ ] **OpenUI 流式渲染深化**：在 `rapid-server` / `lilyco-gui` 打通 OpenUI Lang SSE 推送，并提供 `@openuidev/react` 独立前端示例
+- [x] **OpenUI 流式渲染深化**：在 `rapid-server`（`rapid_server::openui` SSE）与 `lilyco-gui`（`GET /progress/{sid}`）打通 OpenUI Lang SSE 推送，并在 `@lyco-team/lilyco-ui` 工坊上线 `@openuidev/react-lang` 实时流式渲染示例（详见 [`docs/OPENUI_SSE.md`](./OPENUI_SSE.md)）
 - [ ] **无宏低侵入 API**：落地 [API-DESIGN-RFC.md](API-DESIGN-RFC.md) 中的 Axum 风格路由/命令注册体验
 - [ ] **全栈 DX 打磨**：完善 `lilyco new --web` 模板（可选 `sqlx` SQLite/PG 胶水 + `openapi-typescript` watch 模式 + 一键单二进制打包）
 - [ ] **T0–T3 治理增强**：跨 CLI / HTTP / MCP 的统一审计日志与 T1/T2 交互审批回调

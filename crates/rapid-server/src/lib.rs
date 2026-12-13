@@ -9,6 +9,7 @@ mod endpoint;
 mod error;
 pub use error::ApiError;
 mod openapi;
+pub mod openui;
 mod store;
 
 use std::collections::BTreeSet;

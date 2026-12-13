@@ -403,4 +403,46 @@ mod tests {
             "RunnerFn 模式不该假装能取消"
         );
     }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn open_ui_events_stream_over_progress_sse() {
+        let mut reg = Registry::new();
+        let handler: Handler = Arc::new(|ctx, _args| {
+            ctx.open_ui("panel-1", "root = Stack([card])", true);
+            ctx.open_ui("panel-1", "root = Stack([card])\ncard = PassCard()", false);
+            Ok(serde_json::json!({ "ok": true }))
+        });
+        reg.register(
+            RegisteredCommand::new(
+                "openui-demo",
+                schema_of("openui-demo", "openui stream", vec![]),
+            )
+            .with_handler(handler),
+        )
+        .unwrap();
+        let state = registry_state_with(reg);
+
+        let resp = run_handler(
+            State(state.clone()),
+            Json(RunRequest {
+                args: HashMap::new(),
+                cmd: Some("openui-demo".into()),
+            }),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        let sid = serde_json::from_str::<serde_json::Value>(&body_of(resp).await).unwrap()
+            ["session_id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        let sse_resp = progress_handler(State(state), Path(sid))
+            .await
+            .into_response();
+        let body = body_of(sse_resp).await;
+        assert!(body.contains(r#""kind":"open_ui""#), "missing open_ui event: {body}");
+        assert!(body.contains(r#""streaming":true"#), "missing streaming=true: {body}");
+        assert!(body.contains(r#""streaming":false"#), "missing streaming=false: {body}");
+    }
 }
