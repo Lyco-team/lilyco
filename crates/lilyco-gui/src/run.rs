@@ -441,8 +441,17 @@ mod tests {
             .await
             .into_response();
         let body = body_of(sse_resp).await;
-        assert!(body.contains(r#""kind":"open_ui""#), "missing open_ui event: {body}");
-        assert!(body.contains(r#""streaming":true"#), "missing streaming=true: {body}");
-        assert!(body.contains(r#""streaming":false"#), "missing streaming=false: {body}");
+        assert!(
+            body.contains(r#""kind":"open_ui""#),
+            "missing open_ui event: {body}"
+        );
+        assert!(
+            body.contains(r#""streaming":true"#),
+            "missing streaming=true: {body}"
+        );
+        assert!(
+            body.contains(r#""streaming":false"#),
+            "missing streaming=false: {body}"
+        );
     }
 }

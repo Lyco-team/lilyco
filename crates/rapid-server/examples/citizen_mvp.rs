@@ -17,7 +17,9 @@ use axum::{
 use rapid_core::{FieldError, Resource, validate_text};
 use rapid_server::{
     Api,
-    config::{Config, Connection, DocsRenderer, EngineKind, Http, Project, Resources, Storage, WebAccel},
+    config::{
+        Config, Connection, DocsRenderer, EngineKind, Http, Project, Resources, Storage, WebAccel,
+    },
     openui::{channel, sse_response},
 };
 use schemars::JsonSchema;
