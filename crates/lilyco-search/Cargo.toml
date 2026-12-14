@@ -1,0 +1,32 @@
+[package]
+name = "lilyco-search"
+version = "0.1.0"
+edition = "2021"
+description = "lilyco 全文检索内核：中文 1/2-gram + BM25 + 可解释精排，任何 lilyco 应用可直接复用"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Lyco-team/lilyco"
+readme = "../../readme.md"
+keywords = ["search", "fulltext", "chinese", "tantivy", "bm25", "no-std"]
+categories = ["search", "no-std"]
+
+[features]
+default = ["std"]
+# 纯算法核心（分词 / schema / 精排）：可编到裸机、WASM、内核。
+# 不含 engine（那层要 tantivy + 文件系统 + 线程，做不了 no_std）。
+std = ["dep:tantivy", "dep:serde_json", "dep:thiserror"]
+
+[dependencies]
+# tantivy 0.22 实测直接依赖 std::fs / std::thread / memmap2，
+# 无法在 no_std 下编译，所以只在 std feature 下引入。
+tantivy = { version = "0.22", optional = true }
+serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "1", optional = true }
+thiserror = { version = "1", optional = true }
+
+[[example]]
+name = "tg_migrate"
+required-features = ["std"]
+
+[dev-dependencies]
+tempfile = "3"
+rusqlite = { version = "0.41", features = ["bundled"] }
