@@ -64,10 +64,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("  index = {}", index.display());
     println!("  limit = {limit}");
 
-    let conn = rusqlite::Connection::open_with_flags(
-        &db,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-    )?;
+    let conn =
+        rusqlite::Connection::open_with_flags(&db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
 
     let mut e = Engine::recreate(&index, schema)?;
     let t0 = std::time::Instant::now();

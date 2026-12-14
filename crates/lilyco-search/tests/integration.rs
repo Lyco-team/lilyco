@@ -12,7 +12,9 @@
 
 #![cfg(feature = "std")]
 
-use lilyco_search::{Engine, IndexSchema, MatchMode, SearchDoc, SearchOptions, SignalKind, Signals};
+use lilyco_search::{
+    Engine, IndexSchema, MatchMode, SearchDoc, SearchOptions, SignalKind, Signals,
+};
 
 fn schema() -> IndexSchema {
     IndexSchema::builder()
@@ -176,11 +178,15 @@ fn multi_word_chinese_query_recalls_documents_without_exact_phrase() {
     e.commit().unwrap();
 
     // 四个字都有，但没有「日本写真」这个连续短语
-    let r = e.search_with(
-        "日本写真",
-        &SearchOptions { limit: 10, ..Default::default() },
-    )
-    .unwrap();
+    let r = e
+        .search_with(
+            "日本写真",
+            &SearchOptions {
+                limit: 10,
+                ..Default::default()
+            },
+        )
+        .unwrap();
     assert!(
         r.hits.iter().any(|h| h.id == "scattered"),
         "缺字相邻但字都齐全的文档必须被召回，否则召回率崩"
@@ -240,7 +246,13 @@ fn multi_word_query_ranks_exact_phrase_first() {
     e.commit().unwrap();
 
     let r = e
-        .search_with("日本写真", &SearchOptions { limit: 10, ..Default::default() })
+        .search_with(
+            "日本写真",
+            &SearchOptions {
+                limit: 10,
+                ..Default::default()
+            },
+        )
         .unwrap();
     assert_eq!(
         r.hits.first().map(|h| h.id.as_str()),

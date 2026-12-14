@@ -39,10 +39,10 @@ use tantivy::tokenizer::{LowerCaser, NgramTokenizer, TextAnalyzer};
 use tantivy::{Index, IndexWriter, TantivyDocument, Term};
 
 use crate::analyze::{self, MatchMode};
-use tantivy::query::BoostQuery;
 use crate::error::{Result, SearchError};
 use crate::rerank::{Rerank, Signals};
 use crate::schema::{IndexSchema, SignalKind};
+use tantivy::query::BoostQuery;
 
 /// ngram 分析器名字。索引侧和查询侧必须用同一个。
 const TOKENIZER: &str = "ngram12";
@@ -359,16 +359,14 @@ impl Engine {
                 clauses.push((Occur::Should, mk(t)));
             }
 
-            let field_q: Box<dyn tantivy::query::Query> =
-                Box::new(BooleanQuery::new(clauses));
+            let field_q: Box<dyn tantivy::query::Query> = Box::new(BooleanQuery::new(clauses));
 
             // 字段权重用 BoostQuery，而不是「重复写文本 N 遍」。
             //
             // 重复写入会同时放大 fieldnorm（文档长度），BM25 的长度归一化会
             // 反过来惩罚该字段——权重越大反而越吃亏，方向反了。
             // BoostQuery 只乘分数，不动长度统计，这才是字段权重该有的语义。
-            let field_q: Box<dyn tantivy::query::Query> = if (*weight - 1.0).abs() > f32::EPSILON
-            {
+            let field_q: Box<dyn tantivy::query::Query> = if (*weight - 1.0).abs() > f32::EPSILON {
                 Box::new(BoostQuery::new(field_q, *weight))
             } else {
                 field_q
@@ -489,10 +487,7 @@ impl Engine {
         // 若直接相加，新鲜度(0.6)/权威度(0.35)/热度(0.2) 相对 335 等于零，
         // 全是空转。归一化后「1.0 基线 + 4.0 精确命中」才真正是设计意图：
         // 精确命中应当压过 BM25 本身的差距。
-        let max_bm25 = top
-            .iter()
-            .map(|(s, _)| *s as f64)
-            .fold(0.0f64, f64::max);
+        let max_bm25 = top.iter().map(|(s, _)| *s as f64).fold(0.0f64, f64::max);
 
         for (bm25, addr) in &top {
             let d: TantivyDocument = searcher.doc(*addr)?;
@@ -543,7 +538,6 @@ impl Engine {
             terms,
         })
     }
-
 }
 
 /// 一批文档的 fast field 读取器：**每个 segment 只查一次列句柄**。
@@ -736,12 +730,15 @@ fn build_tantivy_schema(schema: &IndexSchema) -> (Schema, Handles) {
     }
 
     let title = texts.first().map(|(_, f, _)| *f);
-    (b.build(), Handles {
-        id,
-        title,
-        texts,
-        signals,
-    })
+    (
+        b.build(),
+        Handles {
+            id,
+            title,
+            texts,
+            signals,
+        },
+    )
 }
 
 fn register_tokenizer(index: &Index) {
@@ -770,7 +767,9 @@ impl SearchDoc {
 /// 索引目录里的文件总字节数，用于展示「索引多大」。
 pub fn dir_size(p: impl AsRef<Path>) -> u64 {
     fn walk(p: &Path) -> u64 {
-        let Ok(rd) = std::fs::read_dir(p) else { return 0 };
+        let Ok(rd) = std::fs::read_dir(p) else {
+            return 0;
+        };
         rd.flatten()
             .map(|e| {
                 let p = e.path();
@@ -784,4 +783,3 @@ pub fn dir_size(p: impl AsRef<Path>) -> u64 {
     }
     walk(p.as_ref())
 }
-

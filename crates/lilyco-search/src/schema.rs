@@ -157,7 +157,10 @@ mod tests {
     #[cfg(feature = "std")]
     fn builder_rejects_empty() {
         let r = std::panic::catch_unwind(|| IndexSchema::builder().build());
-        assert!(r.is_err(), "没有文本字段的 schema 必须当场报错，不能生成空索引");
+        assert!(
+            r.is_err(),
+            "没有文本字段的 schema 必须当场报错，不能生成空索引"
+        );
     }
 
     #[test]

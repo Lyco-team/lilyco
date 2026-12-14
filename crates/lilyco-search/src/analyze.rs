@@ -331,9 +331,15 @@ mod tests {
     #[test]
     fn grams_cover_both_single_and_double_chars() {
         let g = grams("游戏");
-        assert!(g.contains(&"游".to_string()), "单字必须进索引，否则搜「游」漏");
+        assert!(
+            g.contains(&"游".to_string()),
+            "单字必须进索引，否则搜「游」漏"
+        );
         assert!(g.contains(&"戏".to_string()));
-        assert!(g.contains(&"游戏".to_string()), "双字必须进索引，否则搜「游戏」漏");
+        assert!(
+            g.contains(&"游戏".to_string()),
+            "双字必须进索引，否则搜「游戏」漏"
+        );
     }
 
     #[test]
@@ -383,9 +389,17 @@ mod tests {
     fn min_bigram_hits_matches_mode() {
         assert_eq!(min_bigram_hits(4, MatchMode::Relaxed), 1);
         assert_eq!(min_bigram_hits(4, MatchMode::Balanced), 2);
-        assert_eq!(min_bigram_hits(3, MatchMode::Balanced), 2, "过着必须向上取整");
+        assert_eq!(
+            min_bigram_hits(3, MatchMode::Balanced),
+            2,
+            "过着必须向上取整"
+        );
         assert_eq!(min_bigram_hits(4, MatchMode::Strict), 4);
-        assert_eq!(min_bigram_hits(0, MatchMode::Relaxed), 0, "单字查询没有双字");
+        assert_eq!(
+            min_bigram_hits(0, MatchMode::Relaxed),
+            0,
+            "单字查询没有双字"
+        );
     }
 
     #[test]
@@ -406,7 +420,10 @@ mod tests {
         let p = query_plan("日本写真", MatchMode::Strict);
         assert!(p.should.is_empty());
         assert_eq!(p.must.len(), query_terms("日本写真").len());
-        assert!(p.must.contains(&"本写".to_string()), "Strict 才允许跨词组合");
+        assert!(
+            p.must.contains(&"本写".to_string()),
+            "Strict 才允许跨词组合"
+        );
     }
 
     #[test]
