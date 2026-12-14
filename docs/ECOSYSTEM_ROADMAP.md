@@ -32,6 +32,37 @@ mpkg 格式上收 lystack 为单一契约源：
 **bitnet-rs ↔ lilyco 采样桥**：用本地 BitNet b1.58 推理实现 lilyco `HostBridge`（`sampling/createMessage` 的本地后端）。
 闭环：pet 聊天 → ctx.sample → bitnet-rs 本地推理 → pet-say 语音 —— **全网首个从零 Rust MoE 桌宠全离线闭环**。
 
+## 范围规则（B + C，2026-10-06 裁决）
+
+> 问题：组织下有 137 仓、近两周活跃 45 仓，但本路线图只关联 19 仓，42 个活跃仓无处落板。这是范围规则缺失，不是漏关联几个仓。完整规则见 `lilyco-42/lilyco-42` 仓的 `docs/GOVERNANCE.md`。
+
+### 纳入判据（机械可执行，规则 B）
+
+仓库满足**至少一条**才纳入本路线图：
+
+1. 被 P0/P1 需求基线（`lyco_agent/docs/requirements-baseline-2026-09-23.md`）或本文件 P1–P3 直接点名；
+2. 是端侧 / 安卓 / 模型后端的**可核实**必需依赖 —— 必须有文档引用或代码 import 证据，不凭仓名猜测；
+3. 本季度有 P0/P1 item 明确落在该仓。
+
+不满足以上任一条的仓不自动纳入；组织全部 137 仓不是默认范围。
+
+### 活跃未关联巡检（规则 C）
+
+每周运行 `lilyco-42/lilyco-42` 仓的 `scripts/audit-active-unlinked.sh`（Actions：`roadmap-scope-audit`），列出「近 7 天有推送、但不在 `scripts/roadmap-repos.txt` 白名单」的仓。巡检输出是**决策输入**，不是 item；逐个按上面的判据确认后再纳入或明确排除。
+
+### 已证实的必需依赖（直接纳入）
+
+- `lyco-router` —— `lyco_agent/distribution/README.md` 明确模型走该后端（文中笔误 `lyco_router`）；分发管线必需。
+- `a7a-npu-cli` —— 对应 P0-4 端侧 A7A 板/NPU 能力。
+
+### `lyco-jev` 矛盾裁决
+
+原「明确不做：接 Jev 快判断层（J-D）—— 可关闭」结论**已失效**：`lyco-jev` 仓库 README 与 CI 证据显示它在做端侧 Jev 判读（本地 GGUF 打分、识图、长期记忆），并非原结论所指的「单一判定层」。结论改为：**不是 P0 关键路径，保留为巡检对象，不直接纳板**；不把旧「不做」表述当作当前事实。
+
+### 待逐个核实（不臆断）
+
+`radxa-commander` / `radxa-monitor` / `radxa_utlra` / `awesome-radxa-a733`、`dsh-tool-brush` / `dsh-tool-nu`、`cute-pet`、`rust-build-optimization` / `rust-android-template`、`wasm-pixel-kernels` / `wasm-binary-formats` 等仍无直接证据，留在每周巡检清单，按纳入判据逐条确认；不再以「疑似」直接纳板。
+
 ## 内聚/耦合守则（从全库评估沉淀）
 
 1. 跨仓格式必须有单一 schema 源 + golden 测试（P1）
