@@ -13,7 +13,7 @@
 //! | [`analyze`] 分词 | ✅ | `alloc` only | MCU / WASM / 内核 / 移动端 |
 //! | [`schema`] 声明 | ✅ | `alloc` + serde | 同上 |
 //! | [`rerank`] 精排打分 | ✅ | `alloc` only | 同上 |
-//! | [`engine`] 建索引/查询 | ❌ 需 `std` | tantivy + 文件系统 | 有 OS 的环境 |
+//! | `engine` 建索引/查询 | ❌ 需 `std` | tantivy + 文件系统 | 有 OS 的环境 |
 //!
 //! 为什么引擎层做不到 `no_std`：tantivy 0.22 直接依赖 `std::fs`、`std::thread`
 //! 和 `memmap2`（已实测确认，不是猜的）。这不是本 crate 的选择，是底层约束。

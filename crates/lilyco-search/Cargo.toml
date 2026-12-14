@@ -5,7 +5,7 @@ edition = "2021"
 description = "lilyco 全文检索内核：中文 1/2-gram + BM25 + 可解释精排，任何 lilyco 应用可直接复用"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Lyco-team/lilyco"
-readme = "../../readme.md"
+readme = "README.md"
 keywords = ["search", "fulltext", "chinese", "tantivy", "bm25", "no-std"]
 categories = ["search", "no-std"]
 

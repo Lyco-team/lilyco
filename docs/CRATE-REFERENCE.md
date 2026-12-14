@@ -393,3 +393,64 @@ The JSON spec uses Chinese field names for an Excel-like feel:
 
 ---
 
+
+### lilyco-search
+
+可复用的全文检索内核：中文 1/2-gram + BM25 + 可解释线性精排。
+业务侧只描述「文档有哪些可搜字段、哪些排序信号」，不接触 tantivy。
+
+```toml
+lilyco-search = { path = "../lilyco/crates/lilyco-search" }
+```
+
+```rust
+use lilyco_search::{Engine, IndexSchema, SearchDoc, Signals, SignalKind, MatchMode, SearchOptions};
+
+let schema = IndexSchema::builder()
+    .text("title", 3.0)
+    .text("body", 1.0)
+    .signal("created_at", SignalKind::Timestamp)
+    .signal("views", SignalKind::Counter)
+    .build();
+
+let mut engine = Engine::create("data/idx", schema)?;
+engine.add(SearchDoc::new("doc-1")
+    .text("title", "露出的任务")
+    .text("body", "完整攻略")
+    .signal(Signals::new().timestamp("created_at", 1_700_000_000).counter("views", 12_000)))?;
+engine.commit()?;
+
+let hits = engine.search_with("露出", &SearchOptions {
+    mode: MatchMode::Relaxed,
+    ..Default::default()
+})?;
+```
+
+#### no_std 边界
+
+| 模块 | 依赖 | 说明 |
+|---|---|---|
+| `analyze` | `alloc` | `runs` / `grams` / `uniq` / `query_terms` / `query_plan` / `MatchMode` / `min_bigram_hits` / `combinations` / `normalize` |
+| `schema` | `alloc` + serde | `IndexSchema::builder().text(name, weight).signal(name, SignalKind)`；`fingerprint()` 在 schema 变化时必须报错 |
+| `rerank` | `alloc` | `Signals` / `RankWeights` / `Rerank::score(bm25, sig, qn)`；精确子串、权威、新鲜、热度、质量、极短惩罚 |
+| `engine` | `std` + tantivy 0.17/0.22 | `Engine::{create,open,recreate,add,commit,search,search_with}`、`SearchDoc`、`SearchOptions`、`FastFields`、`fast_i64/u64/f64`、`dir_size` |
+
+```bash
+cargo build -p lilyco-search --no-default-features --target thumbv7em-none-eabi  # 裸机核心
+cargo test  -p lilyco-search                          # 完整引擎 + 内核
+```
+
+#### 关键不变量
+
+- 索引侧与查询侧必须共用 `analyze::grams`；查询计划 `query_plan` 为「单字 Must + 双字 Should」，
+  避免跨词二元组漏召回（`日本写真` 只召回 1 条的历史坑）。
+- `MatchMode`：`Relaxed`（默认，单字全中 + 至少 1 个双字）/ `Balanced`（双字命中过半）/
+  `Strict`（全部 gram）；`min_bigram_hits(n, mode)` 是评估与引擎共用的唯一真值。
+- BM25 进入精排前必须归一化到 0..1（原始值可达 335，会把 4.0 的精确命中权重淹没）。
+- fast field 必须用 `FastFields` 先取列、再按 `doc_id` 批量读；`searcher.doc()` 不返回 fast field。
+- 字段权重用查询侧 `BoostQuery`，不要重复写入文档 N 遍（会连带放大 fieldnorm 反向惩罚）。
+
+#### 当前消费者
+
+- `tg-search-research` 的 `tgsearch`（1000 频道压测 p50 2.7 ms，200 频道 / 37 万条 p50 15 ms）
+- 示例：`crates/lilyco-search/examples/tg_migrate.rs`（从旧 SQLite 表迁移）、`eval.rs`（相关性评估）。
