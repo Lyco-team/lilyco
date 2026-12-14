@@ -71,9 +71,8 @@ impl Stream for OpenUiStream {
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         match self.rx.poll_recv(cx) {
             Poll::Ready(Some(chunk)) => {
-                let payload = serde_json::to_string(&chunk).unwrap_or_else(|_| {
-                    r#"{"id":"","source":"","streaming":false}"#.to_string()
-                });
+                let payload = serde_json::to_string(&chunk)
+                    .unwrap_or_else(|_| r#"{"id":"","source":"","streaming":false}"#.to_string());
                 Poll::Ready(Some(Ok(Event::default().event("open_ui").data(payload))))
             }
             Poll::Ready(None) => Poll::Ready(None),
@@ -85,13 +84,7 @@ impl Stream for OpenUiStream {
 /// Create a bounded `(OpenUiSender, OpenUiStream)` pair for a given view `id`.
 pub fn channel(id: impl Into<String>, buffer: usize) -> (OpenUiSender, OpenUiStream) {
     let (tx, rx) = mpsc::channel(buffer.max(1));
-    (
-        OpenUiSender {
-            id: id.into(),
-            tx,
-        },
-        OpenUiStream { rx },
-    )
+    (OpenUiSender { id: id.into(), tx }, OpenUiStream { rx })
 }
 
 /// Wrap an [`OpenUiStream`] into an Axum `Sse` response with keep-alive enabled.
@@ -143,9 +136,21 @@ mod tests {
 
         let bytes = to_bytes(resp.into_body(), 1024 * 64).await.unwrap();
         let text = String::from_utf8(bytes.to_vec()).unwrap();
-        assert!(text.contains("event: open_ui"), "missing event name: {text}");
-        assert!(text.contains("\"streaming\":true"), "missing streaming chunk: {text}");
-        assert!(text.contains("\"streaming\":false"), "missing final chunk: {text}");
-        assert!(text.contains("PassCard"), "missing OpenUI Lang payload: {text}");
+        assert!(
+            text.contains("event: open_ui"),
+            "missing event name: {text}"
+        );
+        assert!(
+            text.contains("\"streaming\":true"),
+            "missing streaming chunk: {text}"
+        );
+        assert!(
+            text.contains("\"streaming\":false"),
+            "missing final chunk: {text}"
+        );
+        assert!(
+            text.contains("PassCard"),
+            "missing OpenUI Lang payload: {text}"
+        );
     }
 }
