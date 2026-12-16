@@ -6,6 +6,9 @@
 //! - `google-play`：Google Play Billing `purchase_token` 校验
 //! - `usdt`：TRC20 收款地址与金额区间校验
 
+#[cfg(feature = "wechat")]
+pub mod wechat;
+
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -18,6 +21,8 @@ pub enum PaymentChannel {
     Creem,
     GooglePlay,
     UsdtTrc20,
+    #[cfg(feature = "wechat")]
+    Wechat,
 }
 
 #[derive(Debug, Error)]

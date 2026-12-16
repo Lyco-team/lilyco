@@ -54,7 +54,7 @@
 | 场景 | 推荐 Crate | `lib.rs` 链接 | 说明 |
 |---|---|---|---|
 | **企业离线授权与插件门控** | **`lilyco-license`**（内部套件） | 仓库内 `lilyco-license/` | 基于 [`ring`](https://lib.rs/crates/ring) HMAC-SHA256 恒定时间验签 + [`base64`](https://lib.rs/crates/base64)，供所有商业应用共享 |
-| **可插拔多渠道支付套件** | **`lilyco-pay`**（内部插件，按 feature 门控） | 仓库内 `lilyco-pay/`；底层推荐 [`async-stripe`](https://lib.rs/crates/async-stripe) · [`alipay-rs`](https://lib.rs/crates/alipay-rs) | 独立于 `lilyco-core`，按需启用 `afdian` / `alipay` / `stripe` / `google-play` / `usdt`，密钥零硬编码 |
+| **可插拔多渠道支付套件** | **`lilyco-pay`**（内部插件，按 feature 门控） | 仓库内 `lilyco-pay/`；底层推荐 [`async-stripe`](https://lib.rs/crates/async-stripe) · [`alipay-rs`](https://lib.rs/crates/alipay-rs) | 独立于 `lilyco-core`，按需启用 `wechat` / `afdian` / `alipay` / `stripe` / `google-play` / `usdt`，密钥零硬编码 |
 | **多语言 i18n（CLI/MCP/SSR）** | **`rust-i18n`** / **`fluent-templates`** | https://lib.rs/crates/rust-i18n · https://lib.rs/crates/fluent-templates | Web UI 由前端主导 i18n；后端仅对错误码/SEO/CLI 按需引入 |
 | **图片裁剪 / 压缩 / 证件照** | **`image`** | https://lib.rs/crates/image | 务必 `default-features = false, features = ["jpeg", "png", "webp"]` 控制体积 |
 | **错误类型定义** | **`thiserror` (2)** / **`anyhow`** | https://lib.rs/crates/thiserror · https://lib.rs/crates/anyhow | 库 crate 用 `thiserror`，二进制 app 可用 `anyhow` |

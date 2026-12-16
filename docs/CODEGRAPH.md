@@ -22,6 +22,16 @@ flowchart TD
 
 ## 1. Workspace 依赖（严格单向，禁止反向）
 
+### lilyco-pay 0.1.1 · 微信支付
+
+`lilyco-pay/src/lib.rs:10` 的 `wechat` feature 复用工作区 ring、base64。
+`lilyco-pay/src/wechat.rs:43` 的 `Platform::verify` 验证平台公钥序列号、时间和原始响应签名。
+`VerifiedBody::query`（107 行）和 `VerifiedBody::notification`（111 行）分别核对查单与解密后的回调。
+`ExpectedOrder`（22 行）来自本地订单，单位分。接入方在数据库事务内按订单号和渠道交易号去重，
+按本地积分规则入账，不允许直接信任回调中的积分数。测试见 `lilyco-pay/tests/wechat.rs`。
+测试向量由独立的 Python cryptography 生成，私钥未保留。
+Cloudflare 本地核验见 [Worker 示例](../lilyco-pay/examples/README.md)，入口为 `worker_smoke.rs:6` 的 `verify_sample`。
+
 ### Lain42 门户与运营管理
 
 `apps/lain42-portal/web/src/pages/OperationsPage.tsx:220` 提供 `/admin`，从 `/tool` 的管理员入口进入。
