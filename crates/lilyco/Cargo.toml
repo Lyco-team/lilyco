@@ -1,6 +1,6 @@
 [package]
 name = "lilyco"
-version = "0.3.2"
+version = "0.3.3"
 edition = "2021"
 description = "Lilyco facade — one dependency, auto backend selection (CLI / TUI / Web / MCP)"
 license = "MIT OR Apache-2.0"
@@ -26,7 +26,7 @@ lilyco-gui = { version = "0.3.2", path = "../lilyco-gui", optional = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"], optional = true }
 crossterm = { version = "0.28", optional = true }
 ratatui = { version = "0.29", optional = true }
-rapid-server = { version = "0.1.6", path = "../rapid-server", optional = true }
+rapid-server = { version = "0.1.10", path = "../rapid-server", optional = true }
 axum = { version = "0.8", optional = true }
 serde_urlencoded = { version = "0.7", optional = true }
 percent-encoding = { version = "2", optional = true }
@@ -57,3 +57,4 @@ web = ["dep:lilyco-gui", "dep:tokio"]
 ultra = ["dep:lilyco-ultra-ui", "dep:tokio"]
 # Register selected, typed Rapid routes as Lilyco commands.
 rapid = ["dep:rapid-server", "dep:axum", "dep:serde_urlencoded", "dep:percent-encoding", "dep:thiserror", "dep:tower", "dep:tokio"]
+rapid-sso = ["rapid", "rapid-server/sso"]

@@ -6,3 +6,5 @@
 /web-next/dist/
 /ops/cli/target/
 /.env
+/web/src/message-keys.d.ts
+/web-next/src/message-keys.d.ts

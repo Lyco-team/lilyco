@@ -230,7 +230,8 @@ pub fn render_caddyfile(domain: &str, upstream_addr: &str, static_dir: Option<&s
     @static_assets path /assets/*
     header @static_assets Cache-Control "public, max-age=31536000, immutable"
 
-    handle /api/* {{
+    @rapid path /api /api/* /auth/* /healthz /readyz
+    handle @rapid {{
         reverse_proxy {upstream_addr}
     }}
     handle /openapi.json {{

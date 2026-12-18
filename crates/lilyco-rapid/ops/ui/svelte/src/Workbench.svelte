@@ -80,14 +80,14 @@
   </div>
   <div class="toolbar">
     <label class="search"><input bind:value={filter} type="search" placeholder={text("search")} aria-label={text("search")} /></label>
-    <span class="muted">{rows.length} {text("loaded")}</span>
+    <span class="muted" role="status">{rows.length} {text("loaded")}</span>
   </div>
   {#if error}
     <div class="inline-error" role="alert">{error} <button class="rapid-button secondary" onclick={() => load()}>{text("retry")}</button></div>
   {:else if loading && rows.length === 0}
     <p class="empty" role="status">{text("loading")}</p>
   {:else if shown.length === 0}
-    <div class="empty"><strong>{text(filter ? "no_matches" : "no_records")}</strong>{#if !filter}<span>{text("empty_help")}</span>{/if}</div>
+    <div class="empty" role="status"><strong>{text(filter ? "no_matches" : "no_records")}</strong>{#if !filter}<span>{text("empty_help")}</span>{/if}</div>
   {/if}
   {#if shown.length}
     <div class="record-list">

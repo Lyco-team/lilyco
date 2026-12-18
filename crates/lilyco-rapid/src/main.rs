@@ -84,6 +84,9 @@ struct NewProject {
     /// Include login/session/RBAC routes in the generated server.
     #[arg(long)]
     auth: bool,
+    /// Require OpenID Connect login for the generated API and its documentation.
+    #[arg(long, conflicts_with = "auth")]
+    sso: bool,
 }
 
 #[derive(Subcommand)]

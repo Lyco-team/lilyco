@@ -1,13 +1,14 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { catalog, databaseReady, title, type Catalog } from "@/lib/api";
-  import { text } from "@/strings";
+  import { SignInRequired, catalog, databaseReady, title, type Catalog } from "@/lib/api";
+  import { installControls, skip } from "@/controls";
+  import { setProject, text } from "@/strings";
   import Request from "./Request.svelte";
   import Workbench from "./Workbench.svelte";
 
   let data = $state<Catalog>();
   let ready = $state<boolean>();
-  let connection = $state<"checking" | "api_online" | "api_offline">("checking");
+  let connection = $state<"checking" | "api_online" | "api_offline" | "sign_in_required">("checking");
   let tab = $state("workspace");
   let selection = $state("");
   const selected = $derived(data?.collections.find(({ name }) => name === selection) ?? data?.collections[0]);
@@ -22,8 +23,8 @@
     try {
       data = await catalog();
       connection = "api_online";
-      document.title = data.name + " · " + text("studio");
-    } catch { connection = "api_offline"; }
+      setProject(data.name);
+    } catch (error) { connection = error instanceof SignInRequired ? "sign_in_required" : "api_offline"; }
     finally { ready = await status; }
   }
 
@@ -35,6 +36,7 @@
   onMount(() => {
     locationChanged();
     void load();
+    return installControls();
   });
 </script>
 
@@ -42,11 +44,13 @@
 
 <div class="shell">
   <header class="topbar">
-    <a class="brand" href="#workspace" aria-label={text("studio")}>
+    <a class="skip" href="#main" onclick={skip}>{text("skip")}</a>
+    <a class="brand" href="#workspace" aria-label={text("brand") + " " + text("studio")}>
       <strong>{text("brand")}<span>.</span></strong><span class="brand-divider"></span>
       <span class="brand-product">{text("studio")}</span>
     </a>
     <span class={"connection " + connection} role="status"><i></i>{text(connection)}</span>
+    <div id="preferences"></div>
   </header>
   <aside class="sidebar">
     <div class="project"><div><strong>{data?.name ?? text("studio")}</strong><span>{text("workspace")}</span></div></div>
@@ -58,12 +62,12 @@
       <div class="resource-nav">
         <h2>{text("resources")}</h2>
         {#each data.collections as collection (collection.path)}
-          <button class:selected={tab === "workspace" && collection.path === selected?.path} onclick={() => select(collection.name)}>{title(collection.name)}</button>
+          <button aria-pressed={tab === "workspace" && collection.path === selected?.path} class:selected={tab === "workspace" && collection.path === selected?.path} onclick={() => select(collection.name)}>{title(collection.name)}</button>
         {/each}
       </div>
     {/if}
   </aside>
-  <main class="main">
+  <main id="main" class="main" tabindex="-1">
     <p class="breadcrumb">{text("workspace")} <span>/</span> {text(tab === "api" ? "api" : "overview")}</p>
     {#if connection === "api_offline"}
       <div class="inline-error offline" role="alert">
@@ -100,7 +104,7 @@
           <a class="hero-link" href="#api">{text("view_api")}</a>
         </div>
       </section>
-      <div class="metrics" aria-label={text("overview")}>
+      <div class="metrics" role="group" aria-label={text("overview")}>
         <div class="metric card"><div><small>{text("resources")}</small><strong>{data?.collections.length ?? "—"}</strong></div></div>
         <div class="metric card"><div><small>{text("contract")}</small><strong>{data ? "v" + data.version : "—"}</strong></div></div>
         <div class="metric card"><div><small>{data?.storage ?? text("storage")}</small><strong>{text(ready === undefined ? "checking" : ready ? "storage_ready" : "storage_offline")}</strong></div></div>

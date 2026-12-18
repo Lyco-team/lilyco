@@ -8,7 +8,7 @@
 	root * {$RAPID_WEB_ROOT:/srv}
 	encode zstd gzip
 
-	@api path /api /api/* /openapi.json /healthz /readyz
+	@api path /auth/* /docs /docs/* /api /api/* /openapi.json /healthz /readyz
 	handle @api {
 		reverse_proxy {$RAPID_UPSTREAM:api:8421}
 	}

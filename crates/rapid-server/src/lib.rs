@@ -10,6 +10,8 @@ mod error;
 pub use error::ApiError;
 mod openapi;
 pub mod openui;
+#[cfg(feature = "sso")]
+pub mod sso;
 mod store;
 
 use std::collections::BTreeSet;
@@ -42,6 +44,9 @@ pub struct Api {
 pub enum StartupError {
     #[error(transparent)]
     Store(#[from] store::StoreError),
+    #[cfg(feature = "sso")]
+    #[error(transparent)]
+    Sso(#[from] sso::SetupError),
     #[error("generate OpenAPI contract: {0}")]
     Schema(#[from] serde_json::Error),
     #[error("http.max_in_flight exceeds the runtime limit")]
@@ -150,6 +155,23 @@ impl Api {
                 max_in_flight,
             ))
             .with_state(state);
+        // A generated static site owns its crawl policy. Never serve the
+        // SPA fallback as robots.txt when the site has no policy file.
+        let robots = config
+            .http
+            .accel
+            .static_dir
+            .as_ref()
+            .map(|dir| dir.join("robots.txt"));
+        let router = match robots.filter(|path| path.is_file()) {
+            Some(path) => {
+                router.route_service("/robots.txt", tower_http::services::ServeFile::new(path))
+            }
+            None => router.route(
+                "/robots.txt",
+                get(|| async { "User-agent: *\nDisallow: /\n" }),
+            ),
+        };
         Ok(accel::apply(router, &config.http.accel))
     }
 }

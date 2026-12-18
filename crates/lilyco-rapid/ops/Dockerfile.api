@@ -3,13 +3,12 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY core core
 COPY server server
-COPY ops/lilyco-no_std ops/lilyco-no_std
-RUN cargo build --locked --release -p rapid-server
+RUN cargo build --locked --release -p app-server
 
 FROM debian:bookworm-slim
 RUN groupadd -g 10001 rapid && useradd -u 10001 -g rapid --no-create-home rapid
 WORKDIR /app
-COPY --from=build /src/target/release/rapid-server /usr/local/bin/rapid-server
+COPY --from=build /src/target/release/app-server /usr/local/bin/rapid-server
 COPY Rapid.toml /app/Rapid.toml
 RUN install -d -o rapid -g rapid /app/data
 USER rapid

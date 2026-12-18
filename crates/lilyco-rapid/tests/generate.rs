@@ -220,3 +220,79 @@ fn frontend_preview_leaves_existing_project_files_in_place() {
     assert_eq!(fs::read(&entry).unwrap(), original);
     assert_eq!(fs::read(project.join("Rapid.toml")).unwrap(), config);
 }
+
+#[test]
+fn sso_is_explicit_and_has_no_password_fallback() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    assert!(
+        !rapid(root, &["new", "mixed", "--auth", "--sso"])
+            .status
+            .success()
+    );
+    assert!(!root.join("mixed").exists());
+    for gateway in ["pingap", "caddy"] {
+        let output = rapid(root, &["new", gateway, "--sso", "--gateway", gateway]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let app = root.join(gateway);
+        let read = |file| fs::read_to_string(app.join(file)).unwrap();
+        assert!(read("Cargo.toml").contains("features = [\"sso\"]"));
+        assert!(read("server/src/lib.rs").contains("sso::protect(app, settings)"));
+        assert!(!app.join("server/src/lib.auth.rs").exists());
+        assert!(!app.join("server/migrations/auth.sql").exists());
+        assert!(read("web/src/sso.ts").contains("sso = true"));
+        assert!(read("web/vite.rapid.ts").contains("\"/auth\""));
+        assert!(
+            read(if gateway == "pingap" {
+                "ops/Pingap.toml"
+            } else {
+                "ops/Caddyfile"
+            })
+            .contains("auth")
+        );
+        assert!(read("compose.yaml").contains("RAPID_OIDC_CLIENT_SECRET:"));
+        assert!(
+            rapid(&app, &["generate", "frontend", "--ui", "vue"])
+                .status
+                .success()
+        );
+        assert!(read("web-next/src/sso.ts").contains("sso = true"));
+    }
+}
+
+#[test]
+fn all_templates_ship_the_same_private_defaults_and_locale_checks() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["react", "vue", "svelte", "antd", "native"] {
+        let option = if matches!(name, "antd" | "native") {
+            "--ui-kit"
+        } else {
+            "--ui"
+        };
+        assert!(
+            rapid(dir.path(), &["new", name, option, name])
+                .status
+                .success()
+        );
+        let web = dir.path().join(name).join("web");
+        let read = |file| fs::read_to_string(web.join(file)).unwrap();
+        assert!(read("site.toml").contains("origin = \"\""));
+        assert!(read("index.html").contains("noindex,nofollow"));
+        assert!(read("package.json").contains("node check.mjs &&"));
+        assert!(read("src/sso.ts").contains("sso = false"));
+        for path in [
+            "vite.site.ts",
+            "check.mjs",
+            "src/controls.ts",
+            "src/reactivity.ts",
+            "src/strings.toml",
+            "src/strings.zh-CN.toml",
+        ] {
+            assert!(web.join(path).is_file(), "{name}: {path}");
+        }
+    }
+}

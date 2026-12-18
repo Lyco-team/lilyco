@@ -91,3 +91,39 @@ fn api_only_dev_reaches_the_rust_build_without_frontend_tools() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("cargo exited with exit status: 72"));
 }
+
+#[test]
+fn first_build_creates_a_lockfile_and_keeps_the_oidc_secret_out_of_build_scripts() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path();
+    fs::write(project.join("Rapid.toml"), "").unwrap();
+    for name in ["server", "core"] {
+        fs::create_dir(project.join(name)).unwrap();
+    }
+    script(
+        project,
+        "cargo",
+        r#"
+test -z "${RAPID_OIDC_CLIENT_SECRET+x}" || exit 80
+case "$*" in
+  "build -p app-server --target-dir "*) exit 71 ;;
+  "build --locked -p app-server --target-dir "*) exit 72 ;;
+  *) exit 81 ;;
+esac
+"#,
+    );
+    for code in [71, 72] {
+        let output = rapid(project)
+            .env("RAPID_OIDC_CLIENT_SECRET", "test-only")
+            .args(["dev", "--api-only"])
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        let message = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            message.contains(&format!("exit status: {code}")),
+            "{message}"
+        );
+        fs::write(project.join("Cargo.lock"), "").unwrap();
+    }
+}

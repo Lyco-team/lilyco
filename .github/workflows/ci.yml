@@ -54,6 +54,22 @@ jobs:
       - name: Verify docs build
         run: cargo doc --workspace --no-deps
 
+  rapid-web:
+    name: Rapid templates, accessibility and OpenID Connect
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify generated apps against the local Rapid runtime
+        run: |
+          npm install --prefix "$RUNNER_TEMP/rapid-tools" --ignore-scripts pnpm@12.26.0 playwright-core@1.65.0 axe-core@4.14.1
+          export NODE_PATH="$RUNNER_TEMP/rapid-tools/node_modules"
+          export PATH="$NODE_PATH/.bin:$PATH"
+          export CHROMIUM="$(command -v google-chrome)"
+          bash scripts/verify-rapid-templates.sh
+
   android:
     name: build android (aarch64 headless)
     runs-on: ubuntu-latest

@@ -2,6 +2,8 @@
 
 > 注册 Rust 函数 → 得到类型化 HTTP 端点、OpenAPI 与交互文档；一个 CLI 生成可独立部署的全栈项目。
 
+[多语言校验、无障碍、OIDC 单点登录与公开页 SEO/GEO](web-foundations.md)
+
 ## What
 
 Lilyco Rapid 是主 workspace `crates/` 下的全栈框架，由四个 crate 组成：

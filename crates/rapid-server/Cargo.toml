@@ -1,6 +1,6 @@
 [package]
 name = "rapid-server"
-version = "0.1.9"
+version = "0.1.10"
 edition = "2024"
 license = "MIT"
 rust-version = "1.94"
@@ -9,6 +9,7 @@ repository = "https://github.com/Lyco-team/lilyco"
 
 [features]
 default = []
+sso = ["dep:openidconnect", "dep:moka", "dep:axum-extra", "dep:url"]
 auth = ["dep:axum-login", "dep:tower-sessions", "dep:argon2", "dep:casbin", "dep:tower_governor", "dep:rand_core"]
 http-store = ["dep:reqwest", "dep:rustls", "dep:url", "dep:webpki-roots", "tokio/time"]
 mongodb = ["dep:mongodb"]
@@ -18,6 +19,9 @@ surrealdb = ["http-store"]
 turso = ["dep:libsql-hrana", "http-store"]
 
 [dependencies]
+openidconnect = { version = "4.1", features = ["timing-resistant-secret-traits"], optional = true }
+moka = { version = "0.12", features = ["sync"], optional = true }
+axum-extra = { version = "0.12", features = ["cookie"], optional = true }
 async-trait = "0.1"
 argon2 = { version = "0.5", optional = true }
 rand_core = { version = "0.6.4", features = ["getrandom"], optional = true }

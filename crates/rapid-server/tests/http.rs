@@ -615,3 +615,19 @@ fn relational_drivers() -> &'static [rapid_server::config::Driver] {
         Driver::Seaorm,
     ]
 }
+
+#[tokio::test]
+async fn api_robots_denies_crawling_without_listing_private_operations() {
+    let dir = tempfile::tempdir().unwrap();
+    let api = router(&settings(&dir));
+    let response = request(&api, Method::GET, "/robots.txt", None).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()[header::CONTENT_TYPE],
+        "text/plain; charset=utf-8"
+    );
+    assert_eq!(
+        to_bytes(response.into_body(), 256).await.unwrap(),
+        "User-agent: *\nDisallow: /\n"
+    );
+}

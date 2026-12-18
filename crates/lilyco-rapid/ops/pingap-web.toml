@@ -3,7 +3,7 @@ addrs = ["api:8421"]
 discovery = "dns"
 
 [locations.api]
-path = '~^/(api(/|$)|openapi[.]json$|healthz$|readyz$)'
+path = '~^/((api|auth|docs)(/|$)|openapi[.]json$|healthz$|readyz$)'
 upstream = "rapid"
 weight = 100
 

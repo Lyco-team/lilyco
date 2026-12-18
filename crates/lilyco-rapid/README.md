@@ -4,6 +4,8 @@
 
 > 完整教程与参考见 [docs/rapid](../../docs/rapid/README.md)：8 章教程 + CLI / 配置 / API 参考。
 
+[多语言校验、无障碍、OIDC 单点登录与公开页 SEO/GEO](../../docs/rapid/web-foundations.md)
+
 ## 快速开始
 
 ```sh
@@ -86,7 +88,7 @@ docker compose up --build -d
 在生成的全栈项目根目录准备 API 和静态文件。
 
 ```sh
-cargo build --release --locked -p rapid-server --target-dir target
+cargo build --release --locked -p app-server --target-dir target
 pnpm --dir web install --frozen-lockfile
 pnpm --dir web build
 ```
@@ -94,7 +96,7 @@ pnpm --dir web build
 分别启动 API 与 Caddy。下面的地址仅供本机访问。
 
 ```sh
-./target/release/rapid-server
+./target/release/app-server
 ```
 
 ```sh

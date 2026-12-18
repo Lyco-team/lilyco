@@ -9,7 +9,7 @@ Vite 会同时启动，终端会显示本机地址。开发 UI 需要 Node.js �
 
 ```sh
 lilyco-rapid generate resource notes --field title:string --field archived:bool
-cargo run --locked -p rapid-server
+cargo run -p app-server
 docker compose up --build -d
 ```
 
@@ -22,3 +22,9 @@ docker compose up --build -d
 - MongoDB 项目通过 `RAPID_DATABASE_URL` 连接指定数据库的副本集。SurrealDB 项目需要带命名空间和数据库路径的 `RAPID_DATABASE_URL`，以及 `RAPID_DATABASE_TOKEN`。
 - `lilyco-rapid data export /path/to/backup.json` 导出资源记录，`lilyco-rapid data import /path/to/backup.json` 导入已经配置好的空目标库，保留记录和 ID。迁移时暂停写入，保留源库，核验数据后再切流量。
 - Compose 默认只绑定本机，并以命名卷保存数据。对公网开放时，在入口接入身份认证、授权和 HTTPS。
+
+## Web 与登录
+
+- `pnpm --dir web build` 检查中英文词典、占位符和模板文案。两份 `web/src/strings*.toml` 同步维护，资源和字段显示名使用 `label_<标识符>`。
+- `web/site.toml` 的 `origin` 留空时禁止抓取。配置 HTTPS 源和中英文内容后，构建生成双语静态介绍页、robots、sitemap 和 llms.txt。工作台仍标记为 noindex。
+- 使用 `--sso` 创建时，服务端需要 `RAPID_PUBLIC_ORIGIN`、`RAPID_OIDC_ISSUER`、`RAPID_OIDC_CLIENT_ID`、`RAPID_OIDC_CLIENT_SECRET` 和 `RAPID_OIDC_SUBJECTS`（非空 JSON 字符串数组）。客户端密钥只注入服务端，注册回调为 `<RAPID_PUBLIC_ORIGIN>/auth/sso/callback`。登录使用 `GET /auth/sso/login`，退出使用同源 `POST /auth/logout`。内存会话适合单实例。

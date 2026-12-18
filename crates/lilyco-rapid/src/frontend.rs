@@ -72,7 +72,11 @@ pub fn validate(options: Options, supports_web: bool) -> Result<()> {
     Ok(())
 }
 
-pub fn write(path: &Path, options: Options) -> Result<()> {
+pub fn write(path: &Path, options: Options, sso: bool) -> Result<()> {
+    put(path, "site.toml", web!("site.toml"))?;
+    put(path, "vite.site.ts", web!("vite.site.ts"))?;
+    put(path, "check.mjs", web!("check.mjs"))?;
+
     put(path, "pnpm-workspace.yaml", web!("pnpm-workspace.yaml"))?;
     put(path, "vite.rapid.ts", web!("vite.rapid.ts"))?;
     match options.ui.unwrap_or(Framework::React) {
@@ -86,7 +90,12 @@ pub fn write(path: &Path, options: Options) -> Result<()> {
                 include_bytes!("../ops/ui/svelte/svelte.config.js"),
             )
         }
-    }
+    }?;
+    put(
+        path,
+        "src/sso.ts",
+        format!("export const sso = {sso};\n").as_bytes(),
+    )
 }
 
 fn react(path: &Path, kit: UiKit) -> Result<()> {
@@ -106,12 +115,12 @@ fn react(path: &Path, kit: UiKit) -> Result<()> {
         )?;
     }
     if matches!(kit, UiKit::Antd) {
-        for file in ["src/components/button.tsx", "src/components/Workbench.tsx"] {
-            let file = path.join(file);
-            if file.is_file() {
-                fs::remove_file(file)?;
-            }
-        }
+        fs::rename(path.join("src/App.tsx"), path.join("src/Studio.tsx"))?;
+        put(
+            path,
+            "src/components/button.tsx",
+            include_bytes!("../templates/web-antd/button.tsx"),
+        )?;
         put(
             path,
             "package.json",
@@ -140,6 +149,7 @@ fn write_spa(path: &Path, source: &Dir<'_>, files: [&[u8]; 4]) -> Result<()> {
     put(path, "index.html", index.as_bytes())?;
     extract(source, &path.join("src"))?;
     put(path, "src/lib/api.ts", web!("src/lib/api.ts"))?;
+    put(path, "src/controls.ts", web!("src/controls.ts"))?;
     put(path, "src/strings.ts", web!("src/strings.ts"))?;
     put(path, "src/strings.toml", web!("src/strings.toml"))?;
     put(
