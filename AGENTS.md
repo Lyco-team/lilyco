@@ -27,6 +27,7 @@ workspace 依赖图、全部关键符号（带 `文件:行号`）、四端调用
    - 移动端输入框字号 `≥ 16px`、触控热区 `≥ 44px`、留出 `env(safe-area-inset-bottom)` 安全区；
    - Android/桌面 WebView 壳必须实现 `onReceivedError` 中文重试/兜底页、`onShowFileChooser` 文件上传与禁用误触缩放；
    - 任何 Web UI 改动必须通过 `320px / 390px / 768px / 1440px` 真实浏览器零横向溢出（`scrollWidth <= innerWidth`）验收。
+8. **禁止在 `/tmp` 下工作**：`/tmp` 是内存 tmpfs，写满会阻塞所有 agent 工具（含 Bash 本身）。临时/构建目录一律用 `~/.buildtmp/<项目或任务>/` 或项目内 `target/`、`.lyco-tmp/`；调用 cargo/npm/pip 等工具前设置 `TMPDIR=~/.buildtmp/tmp`（`lilyco-dev` 的 `build`/`run` 已自动改写指向 `/tmp` 的 `TMPDIR`）。
 
 ## 常用命令
 

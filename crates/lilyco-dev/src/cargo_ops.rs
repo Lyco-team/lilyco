@@ -70,11 +70,46 @@ pub fn run_args(release: bool, surface: Option<Surface>, app_args: &[String]) ->
     v
 }
 
+/// `/tmp`（或其子路径）是否是当前临时目录。纯函数，便于测试。
+pub fn needs_safe_tmpdir(current: Option<&std::path::Path>) -> bool {
+    match current {
+        None => true,
+        Some(p) => {
+            let s = p.to_string_lossy();
+            s == "/tmp" || s.starts_with("/tmp/")
+        }
+    }
+}
+
+/// 磁盘上的临时目录：`~/.buildtmp/tmp`（禁止用 /tmp：本机 /tmp 是内存 tmpfs，
+/// 写满会阻塞所有 agent 工具）。
+pub fn build_tmp_dir() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from)?;
+    let dir = home.join(".buildtmp").join("tmp");
+    let _ = std::fs::create_dir_all(&dir);
+    Some(dir)
+}
+
+/// 给子进程设置安全的 TMPDIR/TMP/TEMP：当前未设置或指向 /tmp 时改写为
+/// `~/.buildtmp/tmp`；用户显式设置了其他磁盘目录则尊重用户。
+pub fn apply_safe_tmpdir(cmd: &mut Command) {
+    let current = std::env::var_os("TMPDIR").map(PathBuf::from);
+    if !needs_safe_tmpdir(current.as_deref()) {
+        return;
+    }
+    if let Some(dir) = build_tmp_dir() {
+        cmd.env("TMPDIR", &dir);
+        cmd.env("TMP", &dir);
+        cmd.env("TEMP", &dir);
+    }
+}
+
 /// 执行 cargo：继承 stdout/stderr（用户看原生输出），退出码透传；
 /// cargo 不在 PATH → 打印原因并返回 127
 pub fn exec_cargo(project: Option<&std::path::Path>, args: &[String]) -> i32 {
     let mut cmd = Command::new("cargo");
     cmd.args(args);
+    apply_safe_tmpdir(&mut cmd);
     if let Some(p) = project {
         cmd.current_dir(p);
     }
@@ -259,5 +294,20 @@ mod tests {
         // 非法值必须报错并给出可选值（不能静默当 cli）
         let err = parse_surface(Some("TUI")).expect_err("大小写敏感，认不出要报错");
         assert!(err.to_string().contains("cli|tui|web|mcp"), "{err}");
+    }
+}
+
+#[cfg(test)]
+mod tmpdir_tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn tmp_paths_need_rewrite() {
+        assert!(needs_safe_tmpdir(None));
+        assert!(needs_safe_tmpdir(Some(Path::new("/tmp"))));
+        assert!(needs_safe_tmpdir(Some(Path::new("/tmp/foo"))));
+        assert!(!needs_safe_tmpdir(Some(Path::new("/home/u/.buildtmp/tmp"))));
+        assert!(!needs_safe_tmpdir(Some(Path::new("/tmp2/foo"))));
     }
 }

@@ -25,6 +25,10 @@
 //! lilyco run --surface tui        # → cargo run -- --tui
 //! lilyco doc                      # → CAPABILITIES.md + capabilities.json
 //! ```
+//!
+//! **工作目录规约**：所有 agent 禁止在 `/tmp` 工作（本机 `/tmp` 是内存 tmpfs，
+//! 写满会阻塞所有工具）。`lilyco build` / `lilyco run` 会把指向 `/tmp` 或未设置的
+//! `TMPDIR`/`TMP`/`TEMP` 改写到 `~/.buildtmp/tmp`，临时文件与构建中间产物不再落 `/tmp`。
 
 mod cargo_ops;
 mod docgen;
