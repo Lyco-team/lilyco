@@ -6,6 +6,10 @@
 
 [多语言校验、无障碍、OIDC 单点登录与公开页 SEO/GEO](../../docs/rapid/web-foundations.md)
 
+## Serverless
+
+`lilyco-rapid new notes --serverless` 生成 Workers、Rust/Wasm、D1 和 Access 项目。进入 notes 后用 `lilyco-rapid dev` 本地运行，`lilyco-rapid deploy --target cloudflare` 演练发布。详见 [Serverless 交付](ops/SERVERLESS.md)。
+
 ## 快速开始
 
 ```sh

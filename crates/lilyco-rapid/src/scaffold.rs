@@ -7,7 +7,7 @@ use include_dir::{Dir, include_dir};
 
 use crate::{Gateway, NewProject, Preset, Result, database::StorageChoice, frontend, slug};
 
-const SKELETON: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/templates/skeleton");
+pub(super) const SKELETON: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/templates/skeleton");
 const WORKSPACE: &str = include_str!("../templates/workspace-Cargo.toml");
 
 macro_rules! contents {
@@ -44,6 +44,9 @@ pub fn preview_frontend(project: &Path, options: frontend::Options) -> Result<Pa
     }
     frontend::validate(options, true)?;
     let path = project.join("web-next");
+    if project.join("worker/wrangler.json").is_file() {
+        return Err("Worker projects bundle web/ directly; select --ui at project creation".into());
+    }
     let sso = project.join("Cargo.toml").is_file()
         && fs::read_to_string(project.join("Cargo.toml"))?.contains("features = [\"sso\"]");
     create(&path, || frontend::write(&path, options, sso))?;
@@ -70,6 +73,9 @@ fn populate(
     storage: StorageChoice,
     gateway: Gateway,
 ) -> Result<()> {
+    if project.serverless {
+        return crate::deploy::generate(path, project);
+    }
     let workspace = if project.sso {
         WORKSPACE
             .replace("0.1.8", "0.1.10")

@@ -296,3 +296,55 @@ fn all_templates_ship_the_same_private_defaults_and_locale_checks() {
         }
     }
 }
+
+#[test]
+fn serverless_is_independent_of_axum_and_uses_protected_production_entry() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    for ui in ["react", "vue", "svelte"] {
+        let output = rapid(root, &["new", ui, "--serverless", "--ui", ui]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let project = root.join(ui);
+        let read = |file: &str| fs::read_to_string(project.join(file)).unwrap();
+        assert!(!project.join("server").exists());
+        assert!(!project.join("compose.yaml").exists());
+        assert!(!read("Cargo.toml").contains("rapid-server"));
+        assert!(read("worker/index.mjs").contains("identity"));
+        assert!(!read("worker/index.mjs").contains("local.mjs"));
+        assert!(read("worker/wrangler.json").contains("index.mjs"));
+        assert!(read("web/src/sso.ts").contains("access = true"));
+        assert!(read("worker/src/lib.rs").contains("app_core::register_resources!"));
+        assert!(
+            rapid(
+                &project,
+                &["generate", "resource", "books", "--field", "name:string"]
+            )
+            .status
+            .success()
+        );
+        assert!(project.join("core/resources/books.rs").is_file());
+        assert!(!rapid(&project.join("worker"), &["deploy"]).status.success());
+        assert!(!rapid(&project, &["generate", "frontend"]).status.success());
+    }
+    for args in [
+        &["--auth"][..],
+        &["--db", "mysql"],
+        &["--gateway", "caddy"],
+        &["--preset", "api"],
+    ] {
+        let mut command = vec!["new", "bad", "--serverless"];
+        command.extend_from_slice(args);
+        assert!(!rapid(root, &command).status.success());
+        assert!(!root.join("bad").exists());
+    }
+    assert!(
+        !rapid(root, &["deploy", "--local", "--publish"])
+            .status
+            .success()
+    );
+    assert!(!rapid(root, &["deploy"]).status.success());
+}

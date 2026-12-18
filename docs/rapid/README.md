@@ -10,7 +10,7 @@ Lilyco Rapid 是主 workspace `crates/` 下的全栈框架，由四个 crate 组
 
 | crate | 作用 |
 |---|---|
-| `crates/lilyco-rapid` | CLI：`new` / `generate` / `dev` / `data` |
+| `crates/lilyco-rapid` | CLI：`new` / `generate` / `dev` / `data` / [`deploy`](../../crates/lilyco-rapid/ops/SERVERLESS.md) |
 | `crates/rapid-core` | 类型化端点与资源配置核心 |
 | `crates/rapid-server` | Axum 运行时、OpenAPI、SQLite/SQLx/Mongo/SeaORM 存储 |
 | `crates/lilyco-no_std` | 无分配 Agent 核心；作为 `rapid-core` 的依赖 |

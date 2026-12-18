@@ -1,5 +1,5 @@
 import { preference, selectLanguage, subscribe, text } from "./strings";
-import { sso } from "./sso";
+import { access, sso } from "./sso";
 
 // Shared native controls keep the active framework tree (and drafts) mounted.
 export function installControls() {
@@ -20,6 +20,7 @@ export function installControls() {
   error.setAttribute("role", "alert");
   logout.onclick = async () => {
     logout.disabled = true;
+    if (access) { location.assign("/cdn-cgi/access/logout"); return; }
     try {
       const response = await fetch("/auth/logout", { method: "POST" });
       if (!response.ok && response.status !== 401) throw Error();
@@ -49,7 +50,10 @@ export function installControls() {
     window.addEventListener("rapid:unauthorized", signedOut);
     toolbar.append(login, error);
     void fetch("/auth/me", { signal: controller.signal }).then(response => {
-      if (response.ok && !controller.signal.aborted) login.replaceWith(logout);
+      if (response.ok && !controller.signal.aborted) {
+        if (access && response.headers.get("X-Rapid-Local") === "1") login.remove();
+        else login.replaceWith(logout);
+      }
     }).catch(() => { if (!controller.signal.aborted) error.textContent = text("network_error"); });
   }
   return () => {

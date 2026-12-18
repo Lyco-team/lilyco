@@ -94,7 +94,7 @@ pub fn write(path: &Path, options: Options, sso: bool) -> Result<()> {
     put(
         path,
         "src/sso.ts",
-        format!("export const sso = {sso};\n").as_bytes(),
+        format!("export const sso = {sso};\nexport const access = false;\n").as_bytes(),
     )
 }
 
