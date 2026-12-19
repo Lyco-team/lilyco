@@ -11,7 +11,7 @@ categories = ["development-tools"]
 [features]
 default = ["http"]
 # 网络来源（GitHub Releases / 清单 URL）。关掉后只剩纯校验与 LocalFile provider。
-http = ["dep:ureq"]
+http = ["dep:ureq", "ureq/tls", "ureq/gzip"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
