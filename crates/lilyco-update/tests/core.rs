@@ -211,3 +211,63 @@ fn cache_roundtrip() {
     cache.remove(url);
     assert_eq!(cache.load(url), None);
 }
+
+/// ETag 条件请求：第一次 200 并写缓存，第二次带 If-None-Match 收到 304，
+/// 必须复用缓存里的响应体（ureq 2.x 把 304 当成功响应返回，不是 Err::Status）。
+#[cfg(feature = "http")]
+#[test]
+fn http_source_reuses_cache_on_304() {
+    use lilyco_update::http::ManifestUrl;
+    use lilyco_update::Provider;
+    use std::io::{BufRead, BufReader, Write};
+
+    let body = manifest_json("1.0.0");
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let etag = "\"v1\"";
+    let expected_body = body.clone();
+    let server = std::thread::spawn(move || {
+        let mut seen_if_none_match = Vec::new();
+        for _ in 0..2 {
+            let (stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut conditional = false;
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                if line.trim().is_empty() {
+                    break;
+                }
+                if line.to_ascii_lowercase().starts_with("if-none-match:") {
+                    conditional = true;
+                }
+            }
+            seen_if_none_match.push(conditional);
+            let mut s = stream;
+            if conditional {
+                write!(
+                    s,
+                    "HTTP/1.1 304 Not Modified\r\nETag: {etag}\r\nConnection: close\r\n\r\n"
+                )
+                .unwrap();
+            } else {
+                write!(
+                    s,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nETag: {etag}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{expected_body}",
+                    expected_body.len()
+                )
+                .unwrap();
+            }
+        }
+        seen_if_none_match
+    });
+
+    let dir = tempfile::tempdir().unwrap();
+    let provider = ManifestUrl::new(format!("http://127.0.0.1:{port}/latest.json"))
+        .with_cache(lilyco_update::Cache::new(dir.path().join("cache")));
+    let first = provider.latest().expect("首次请求");
+    let second = provider.latest().expect("304 时复用缓存");
+    assert_eq!(first, second);
+    let seen = server.join().unwrap();
+    assert_eq!(seen, vec![false, true], "第二次请求必须带 If-None-Match");
+}
