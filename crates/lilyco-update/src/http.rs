@@ -27,6 +27,9 @@ fn get(url: &str, accept: Option<&str>, cache: Option<&Cache>) -> Result<String,
         req = req.set("If-None-Match", &c.etag);
     }
     match req.call() {
+        Ok(resp) if resp.status() == 304 => cached
+            .map(|c| c.body)
+            .ok_or_else(|| UpdateError::Network("服务端返回 304 但没有缓存".into())),
         Ok(resp) => {
             let etag = resp.header("ETag").map(str::to_string);
             let body = resp
@@ -43,10 +46,6 @@ fn get(url: &str, accept: Option<&str>, cache: Option<&Cache>) -> Result<String,
             }
             Ok(body)
         }
-        // 304：内容没变，复用上次的响应体
-        Err(ureq::Error::Status(304, _)) => cached
-            .map(|c| c.body)
-            .ok_or_else(|| UpdateError::Network("服务端返回 304 但没有缓存".into())),
         Err(e) => Err(UpdateError::Network(e.to_string())),
     }
 }
