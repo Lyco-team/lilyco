@@ -3,6 +3,9 @@
 //! 用 ureq 的阻塞客户端：调用方决定放不放进后台线程。这里只做「取回并归一成
 //! Manifest」，不做下载与安装。带 [`Cache`] 时用 `If-None-Match` 做条件请求。
 
+use std::format;
+use std::prelude::v1::*;
+
 use crate::cache::{Cache, Cached};
 use crate::manifest::Manifest;
 use crate::provider::Provider;
