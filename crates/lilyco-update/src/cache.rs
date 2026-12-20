@@ -7,6 +7,7 @@
 //! 本模块不猜路径。读写失败一律视为「没有缓存」，绝不打断更新流程。
 
 use std::path::PathBuf;
+use std::prelude::v1::*;
 
 /// 命中缓存的一条响应。
 #[derive(Debug, Clone, PartialEq, Eq)]

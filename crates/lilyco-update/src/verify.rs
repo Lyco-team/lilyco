@@ -1,4 +1,9 @@
-//! 校验：主机白名单、sha256、清单签名，以及把校验结果落到检查状态上。
+//! 校验：主机白名单（`url` crate）、sha256（`sha2` + `const-hex`）、ed25519 签名与版本比较。
+
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use url::Url;
 
 use crate::manifest::{Asset, Manifest};
 use crate::UpdateError;
@@ -51,40 +56,34 @@ impl Trust {
     }
 
     /// 检查一个下载地址：必须 https，且主机（或 `*.主机` 子域）在白名单里。
-    pub fn check_url(&self, url: &str) -> Result<(), UpdateError> {
-        let rest = url
-            .strip_prefix("https://")
-            .ok_or_else(|| UpdateError::UntrustedHost { url: url.into() })?;
-        // 去掉 userinfo、端口、路径，留下主机
-        let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-        let authority = authority.rsplit('@').next().unwrap_or(authority);
-        let host = if authority.starts_with('[') {
-            // IPv6 字面量 [::1]:8787
-            authority
-                .split(']')
-                .next()
-                .unwrap_or("")
-                .trim_start_matches('[')
-        } else {
-            authority.split(':').next().unwrap_or("")
-        };
-        if host.is_empty() {
-            return Err(UpdateError::UntrustedHost { url: url.into() });
+    pub fn check_url(&self, raw_url: &str) -> Result<(), UpdateError> {
+        let parsed = Url::parse(raw_url).map_err(|_| UpdateError::UntrustedHost {
+            url: raw_url.into(),
+        })?;
+        if parsed.scheme() != "https" {
+            return Err(UpdateError::UntrustedHost {
+                url: raw_url.into(),
+            });
         }
+        let Some(host) = parsed.host_str() else {
+            return Err(UpdateError::UntrustedHost {
+                url: raw_url.into(),
+            });
+        };
         if self.hosts.is_empty() {
             return Ok(());
         }
+        let host_lower = host.to_ascii_lowercase();
         let ok = self.hosts.iter().any(|allowed| {
-            let allowed = allowed.trim_start_matches("*.");
-            host.eq_ignore_ascii_case(allowed)
-                || host
-                    .to_ascii_lowercase()
-                    .ends_with(&format!(".{}", allowed.to_ascii_lowercase()))
+            let suffix = allowed.trim_start_matches("*.").to_ascii_lowercase();
+            host_lower == suffix || host_lower.ends_with(&format!(".{suffix}"))
         });
         if ok {
             Ok(())
         } else {
-            Err(UpdateError::UntrustedHost { url: url.into() })
+            Err(UpdateError::UntrustedHost {
+                url: raw_url.into(),
+            })
         }
     }
 }
@@ -92,17 +91,30 @@ impl Trust {
 /// 对一段字节算 sha256 十六进制（小写）。
 pub fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::Digest;
-    let digest = sha2::Sha256::digest(bytes);
-    digest.iter().map(|b| format!("{b:02x}")).collect()
+    const_hex::encode(sha2::Sha256::digest(bytes))
+}
+
+/// 校验内存中的字节与资产声明的 sha256 一致（`no_std` 可用）。
+pub fn verify_bytes(bytes: &[u8], asset: &Asset) -> Result<(), UpdateError> {
+    let actual = sha256_hex(bytes);
+    if actual.eq_ignore_ascii_case(&asset.sha256) {
+        Ok(())
+    } else {
+        Err(UpdateError::ChecksumMismatch {
+            expected: asset.sha256.to_ascii_lowercase(),
+            actual,
+        })
+    }
 }
 
 /// 对文件流式计算 sha256：大安装包不读进内存。
+#[cfg(feature = "std")]
 pub fn sha256_file(path: &std::path::Path) -> Result<String, UpdateError> {
     use sha2::Digest;
     use std::io::Read;
     let mut f = std::fs::File::open(path)?;
     let mut hasher = sha2::Sha256::new();
-    let mut buf = vec![0u8; 1024 * 1024];
+    let mut buf = alloc::vec![0u8; 1024 * 1024];
     loop {
         let n = f.read(&mut buf)?;
         if n == 0 {
@@ -110,11 +122,11 @@ pub fn sha256_file(path: &std::path::Path) -> Result<String, UpdateError> {
         }
         hasher.update(&buf[..n]);
     }
-    let digest = hasher.finalize();
-    Ok(digest.iter().map(|b| format!("{b:02x}")).collect())
+    Ok(const_hex::encode(hasher.finalize()))
 }
 
 /// 校验下载好的文件与资产声明一致。
+#[cfg(feature = "std")]
 pub fn verify_file(path: &std::path::Path, asset: &Asset) -> Result<(), UpdateError> {
     let actual = sha256_file(path)?;
     if actual.eq_ignore_ascii_case(&asset.sha256) {

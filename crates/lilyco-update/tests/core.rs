@@ -191,6 +191,22 @@ fn manifest_signature_roundtrip() {
 }
 
 #[test]
+fn verify_bytes_checks_sha256_in_memory() {
+    let a = Asset {
+        platform: "linux-x64".into(),
+        url: "https://x.example/f".into(),
+        sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".into(),
+        size: Some(3),
+    };
+    assert!(lilyco_update::verify_bytes(b"abc", &a).is_ok());
+    assert!(matches!(
+        lilyco_update::verify_bytes(b"abd", &a),
+        Err(UpdateError::ChecksumMismatch { .. })
+    ));
+}
+
+#[cfg(feature = "std")]
+#[test]
 fn cache_roundtrip() {
     let dir = tempfile::tempdir().unwrap();
     let cache = lilyco_update::Cache::new(dir.path().join("update"));

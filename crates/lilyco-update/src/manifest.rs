@@ -1,12 +1,14 @@
-//! 清单：发布方声明的「最新版本 + 各平台资产」。
-//!
-//! 所有来源（GitHub Releases、静态清单 URL、本机文件）都先归一成这个形状，
-//! 之后的版本比较、主机白名单与校验和验证只认它。
+//! 清单：发布方声明的「最新版本 + 各平台资产」（纯 `no_std + alloc`）。
 //!
 //! 解析一律 `deny_unknown_fields`：清单来自网络，多余字段说明对格式的理解已经
-//! 不一致，宁可报错也不静默忽略（与 lilyco 的入参严格原则一致）。
+//! 不一致，宁可报错也不静默忽略。
 
+use alloc::collections::BTreeMap;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
+use url::Url;
 
 /// 一份发布清单（`latest.json`）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,20 +56,7 @@ impl Manifest {
             return Err(crate::UpdateError::BadManifest("assets 为空".into()));
         }
         for a in &self.assets {
-            if a.platform.trim().is_empty() {
-                return Err(crate::UpdateError::BadManifest(
-                    "asset.platform 为空".into(),
-                ));
-            }
-            if !a.url.starts_with("https://") {
-                return Err(crate::UpdateError::UntrustedHost { url: a.url.clone() });
-            }
-            if a.sha256.len() != 64 || !a.sha256.chars().all(|c| c.is_ascii_hexdigit()) {
-                return Err(crate::UpdateError::BadManifest(format!(
-                    "{} 的 sha256 不是 64 位十六进制",
-                    a.platform
-                )));
-            }
+            validate_asset(a)?;
         }
         Ok(())
     }
@@ -77,28 +66,50 @@ impl Manifest {
         self.assets.iter().find(|a| a.platform == platform)
     }
 
-    /// 规范化 JSON（对象键排序、无多余空白）用于签名校验：同一份清单
+    /// 规范化 JSON（对象键按字典序排序、无多余空白）用于签名校验：同一份清单
     /// 经不同工具重新序列化后仍得到同一串字节。
     pub fn canonical_json(&self) -> String {
-        canonicalize(&serde_json::to_value(self).expect("Manifest 可序列化"))
+        let value = serde_json::to_value(self).unwrap_or(serde_json::Value::Null);
+        canonicalize(&value)
     }
 }
 
-/// 递归按键排序地重新序列化一个 JSON 值。
+fn validate_asset(asset: &Asset) -> Result<(), crate::UpdateError> {
+    if asset.platform.trim().is_empty() {
+        return Err(crate::UpdateError::BadManifest(
+            "asset.platform 为空".into(),
+        ));
+    }
+    let parsed = Url::parse(&asset.url).map_err(|_| crate::UpdateError::UntrustedHost {
+        url: asset.url.clone(),
+    })?;
+    if parsed.scheme() != "https" || parsed.host().is_none() {
+        return Err(crate::UpdateError::UntrustedHost {
+            url: asset.url.clone(),
+        });
+    }
+    let mut raw = [0u8; 32];
+    if asset.sha256.len() != 64 || const_hex::decode_to_slice(&asset.sha256, &mut raw).is_err() {
+        return Err(crate::UpdateError::BadManifest(format!(
+            "{} 的 sha256 不是 64 位十六进制",
+            asset.platform
+        )));
+    }
+    Ok(())
+}
+
+/// 递归按键排序地重新序列化一个 JSON 值（利用 `BTreeMap` 保证确定性键序，无 panic）。
 fn canonicalize(v: &serde_json::Value) -> String {
     use serde_json::Value;
     match v {
         Value::Object(map) => {
-            let mut keys: Vec<&String> = map.keys().collect();
-            keys.sort();
-            let inner: Vec<String> = keys
+            let sorted: BTreeMap<&str, &Value> =
+                map.iter().map(|(k, val)| (k.as_str(), val)).collect();
+            let inner: Vec<String> = sorted
                 .into_iter()
-                .map(|k| {
-                    format!(
-                        "{}:{}",
-                        serde_json::to_string(k).expect("key 可序列化"),
-                        canonicalize(&map[k])
-                    )
+                .map(|(k, val)| {
+                    let key = serde_json::to_string(k).unwrap_or_default();
+                    format!("{key}:{}", canonicalize(val))
                 })
                 .collect();
             format!("{{{}}}", inner.join(","))
@@ -107,6 +118,6 @@ fn canonicalize(v: &serde_json::Value) -> String {
             let inner: Vec<String> = items.iter().map(canonicalize).collect();
             format!("[{}]", inner.join(","))
         }
-        other => serde_json::to_string(other).expect("标量可序列化"),
+        other => serde_json::to_string(other).unwrap_or_default(),
     }
 }
