@@ -24,6 +24,10 @@ serde_json = { version = "1", optional = true }
 thiserror = { version = "1", optional = true }
 
 [[example]]
+name = "eval"
+required-features = ["std"]
+
+[[example]]
 name = "tg_migrate"
 required-features = ["std"]
 

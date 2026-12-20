@@ -38,7 +38,17 @@
 //!
 //! # 典型用法
 //!
+//! 纯算法层（支持 no_std + alloc）
+//!
+//! ```
+//! assert_eq!(lilyco_search::normalize("Rust"), "rust");
+//! ```
+//!
+//! 完整引擎（需要 std）
+//!
 //! ```no_run
+//! # #[cfg(feature = "std")]
+//! # fn index() -> Result<(), lilyco_search::SearchError> {
 //! use lilyco_search::{Engine, IndexSchema, SearchDoc, Signals, SignalKind};
 //!
 //! let schema = IndexSchema::builder()
@@ -61,7 +71,8 @@
 //! for h in hits.hits {
 //!     println!("{} {:.2}", h.id, h.score);
 //! }
-//! # Ok::<(), lilyco_search::SearchError>(())
+//! # Ok(())
+//! # }
 //! ```
 
 #![cfg_attr(not(feature = "std"), no_std)]

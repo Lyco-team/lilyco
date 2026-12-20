@@ -182,7 +182,7 @@ impl CommandSchema {
     /// 规则与 CLI clap 渲染语义一致：
     /// - required 且无 default：缺省 / null → 错误
     /// - Text / Path：必须是 string；required 时空串视为未填写
-    /// - Path must_exist：路径必须存在
+    /// - Path must_exist：路径必须存在，no_std 下无法验证时返回错误
     /// - Number：必须是数字；min/max 范围校验
     /// - Enum：值必须在固定可选值内
     /// - List：必须是数组，逐项按 item 类型校验
@@ -265,7 +265,9 @@ fn validate_kind(arg: &ArgSchema, kind: &ArgKind, v: &serde_json::Value) -> Resu
                 return Err(format!("路径不存在: {name} = {s}"));
             }
             #[cfg(not(feature = "std"))]
-            let _ = must_exist;
+            if *must_exist {
+                return Err(format!("no_std 无法验证路径是否存在: {name}"));
+            }
             Ok(())
         }
         ArgKind::List { item } => {
@@ -399,6 +401,7 @@ pub trait ValueEnum: Sized {
 #[cfg(test)]
 mod validate_tests {
     use super::*;
+    use alloc::vec;
 
     fn schema_with(args: Vec<ArgSchema>) -> CommandSchema {
         CommandSchema {
@@ -529,9 +532,24 @@ mod validate_tests {
         assert!(s2
             .validate_args(&serde_json::json!({ "file": "definitely/not/exist.bin" }))
             .is_ok());
-        // 真实存在的路径通过
-        let s3 = schema_with(vec![arg("file", ArgKind::Path { must_exist: true }, false)]);
-        assert!(s3
+    }
+
+    #[cfg(not(feature = "std"))]
+    #[test]
+    fn path_check_reports_missing_filesystem() {
+        let schema = schema_with(vec![arg("file", ArgKind::Path { must_exist: true }, false)]);
+        let err = schema
+            .validate_args(&serde_json::json!({"file": "."}))
+            .unwrap_err();
+        assert!(err.to_string().contains("no_std"));
+        assert!(schema.validate_args(&serde_json::json!({})).is_ok());
+    }
+
+    #[cfg(feature = "std")]
+    #[test]
+    fn existing_path_passes() {
+        let schema = schema_with(vec![arg("file", ArgKind::Path { must_exist: true }, false)]);
+        assert!(schema
             .validate_args(&serde_json::json!({ "file": env!("CARGO_MANIFEST_DIR") }))
             .is_ok());
     }

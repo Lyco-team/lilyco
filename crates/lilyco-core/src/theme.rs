@@ -395,6 +395,7 @@ impl AdapterCapabilities {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec;
 
     #[test]
     fn all_ten_builtin_presets_roundtrip_and_emit_css() {

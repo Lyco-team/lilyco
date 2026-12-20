@@ -613,6 +613,7 @@ impl ViewSlot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec;
 
     fn roundtrip(c: Component) -> serde_json::Value {
         let s = serde_json::to_string(&c).expect("serialize");

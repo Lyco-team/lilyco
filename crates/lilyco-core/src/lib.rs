@@ -460,7 +460,7 @@ mod tests {
         let val = serde_json::to_value(&arg).unwrap();
         let back: ArgSchema = serde_json::from_value(val).unwrap();
         assert_eq!(back.name, "count");
-        assert_eq!(back.required, true);
+        assert!(back.required);
     }
 
     #[test]

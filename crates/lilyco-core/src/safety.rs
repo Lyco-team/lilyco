@@ -23,11 +23,12 @@ use serde::{Deserialize, Serialize};
 /// - `T2 Token`：需要能力令牌（受控的批量操作）——默认拒绝，由策略校验令牌
 /// - `T3 NeverAuto`：禁止任何自动执行（抛投载荷、不可逆破坏）——策略层面
 ///   也不得放行给自动化调用面
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SafetyTier {
     /// T0：只读，自动放行
     #[serde(alias = "t0")]
+    #[default]
     ReadOnly,
     /// T1：需人工确认
     #[serde(alias = "t1")]
@@ -38,12 +39,6 @@ pub enum SafetyTier {
     /// T3：禁止自动化执行
     #[serde(alias = "t3")]
     NeverAuto,
-}
-
-impl Default for SafetyTier {
-    fn default() -> Self {
-        SafetyTier::ReadOnly
-    }
 }
 
 impl SafetyTier {
