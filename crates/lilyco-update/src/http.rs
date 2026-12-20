@@ -14,13 +14,38 @@ use crate::UpdateError;
 const UA: &str = concat!("lilyco-update/", env!("CARGO_PKG_VERSION"));
 const TIMEOUT_SECS: u64 = 8;
 
+fn env_proxy_for(url: &str) -> Option<String> {
+    if url.starts_with("http://127.0.0.1")
+        || url.starts_with("http://localhost")
+        || url.starts_with("http://[::1]")
+    {
+        return None;
+    }
+    let keys: &[&str] = if url.starts_with("https://") {
+        &["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"]
+    } else {
+        &["HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"]
+    };
+    keys.iter()
+        .find_map(|k| std::env::var(k).ok().filter(|v| !v.trim().is_empty()))
+}
+
+fn build_agent(url: &str) -> ureq::Agent {
+    let mut builder =
+        ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(TIMEOUT_SECS));
+    if let Some(proxy_url) = env_proxy_for(url) {
+        if let Ok(proxy) = ureq::Proxy::new(&proxy_url) {
+            builder = builder.proxy(proxy);
+        }
+    }
+    builder.build()
+}
+
 fn get(url: &str, accept: Option<&str>, cache: Option<&Cache>) -> Result<String, UpdateError> {
     if !url.starts_with("https://") && !url.starts_with("http://127.0.0.1") {
         return Err(UpdateError::UntrustedHost { url: url.into() });
     }
-    let agent = ureq::AgentBuilder::new()
-        .timeout(std::time::Duration::from_secs(TIMEOUT_SECS))
-        .build();
+    let agent = build_agent(url);
     let cached = cache.and_then(|c| c.load(url));
     let mut req = agent.get(url).set("User-Agent", UA);
     if let Some(a) = accept {
