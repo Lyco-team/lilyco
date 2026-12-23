@@ -1,0 +1,85 @@
+//! `lilyco-overlay` — Cross-platform floating danmaku & synced lyrics overlay crate.
+//!
+//! Shared across `lyblive`, `lilyco-music-studio`, and desktop/OBS/WebView hosts:
+//! - Deterministic collision-free scrolling lane layout (`DanmakuEngine`)
+//! - Externalized TOML config (`OverlayConfig`)
+//! - Cross-platform capability & native style descriptors (Linux Wayland layer-shell / X11,
+//!   Windows `WS_EX_LAYERED | WS_EX_TRANSPARENT`, macOS `NSWindow`, universal Web/OBS SSE)
+
+#![forbid(unsafe_code)]
+
+pub mod config;
+pub mod engine;
+pub mod model;
+pub mod platform;
+pub mod web;
+
+pub use config::{
+    DisplayMode, OverlayBehavior, OverlayBounds, OverlayConfig, OverlayError, OverlayTypography,
+};
+pub use engine::DanmakuEngine;
+pub use model::{DanmakuItem, DanmakuKind, DanmakuStyle, LyricHud, RenderItem, RenderRect};
+pub use platform::{
+    HeadlessBackend, OverlayBackend, PlatformCapabilities, PlatformKind, Win32OverlayFlags,
+    capabilities, detect_platform,
+};
+pub use web::render_web_overlay_html;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_dm(sender: &str, text: &str) -> DanmakuItem {
+        DanmakuItem {
+            id: 0,
+            sender: sender.into(),
+            text: text.into(),
+            style: DanmakuStyle::default(),
+        }
+    }
+
+    #[test]
+    fn starter_toml_parses_and_validates() {
+        let cfg = OverlayConfig::from_toml_str(OverlayConfig::starter_toml())
+            .expect("starter overlay TOML must parse");
+        assert_eq!(cfg.mode, DisplayMode::Hybrid);
+        assert_eq!(cfg.behavior.lanes, 6);
+        assert!(cfg.behavior.click_through);
+    }
+
+    #[test]
+    fn allocates_non_overlapping_lanes_and_evicts_expired_scroll_items() {
+        let mut engine = DanmakuEngine::new(OverlayConfig::default());
+        let id1 = engine.push(sample_dm("观众A", "点歌 晴天")).expect("push 1");
+        let id2 = engine.push(sample_dm("观众B", "好听 666")).expect("push 2");
+        assert_ne!(id1, id2);
+
+        let frame1 = engine.step(0.1);
+        assert_eq!(frame1.len(), 2);
+        // Distinct lanes -> distinct vertical `y` coordinates (zero overlap!)
+        assert_ne!(frame1[0].rect.y, frame1[1].rect.y);
+
+        // Advance enough time for both scroll items to exit the left edge.
+        for _ in 0..80 {
+            engine.step(0.25);
+        }
+        assert_eq!(engine.active_count(), 0);
+    }
+
+    #[test]
+    fn computes_win32_click_through_flags_and_renders_web_overlay() {
+        let click = Win32OverlayFlags::combined(true);
+        let solid = Win32OverlayFlags::combined(false);
+        assert_ne!(click, solid);
+        assert_eq!(click & Win32OverlayFlags::STANDARD.ws_ex_transparent, 0x20);
+        assert_eq!(solid & Win32OverlayFlags::STANDARD.ws_ex_transparent, 0);
+
+        let caps = capabilities();
+        assert!(!caps.native_window_hint.is_empty());
+
+        let html = render_web_overlay_html(&OverlayConfig::default(), "/api/events");
+        assert!(html.contains("EventSource(\"/api/events\")"));
+        assert!(html.contains("spawnDanmaku"));
+        assert!(html.contains("activeLyric"));
+    }
+}
