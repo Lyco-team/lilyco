@@ -4,7 +4,7 @@
 
 ## 试用当前源码
 
-在 Lilyco 仓库根目录执行以下命令。生成项目独立于仓库，发布前用 Cargo 的本地补丁指向正在开发的运行时。移除补丁后，SSO 模板要求安装源中已提供 `rapid-server 0.1.10` 或兼容版本。
+在 Lilyco 仓库根目录执行以下命令。生成项目独立于仓库，发布前用 Cargo 的本地补丁指向正在开发的运行时。移除补丁后，SSO 模板要求安装源中已提供 `rapid-server 0.1.11` 或兼容版本。
 
 ```sh
 repo="$PWD"
@@ -31,27 +31,35 @@ EOF
 
 第一个 Tab 可跳到当前主内容。键盘关闭编辑框后焦点返回触发按钮。导航和资源选择暴露当前状态，加载、计数、空结果和错误使用状态区域或警报。模板响应系统明暗、减少动效及强制颜色设置。自动检查覆盖常见问题，发布前还应使用读屏软件走一次实际业务流程。
 
-## 为 API 开启 OIDC 单点登录
+## 为 API 开启单点登录与跨应用账号同步
 
-`--sso` 和密码演示模板 `--auth` 互斥。生产环境使用独立的 OIDC 客户端，在身份提供方登记精确回调地址 `<RAPID_PUBLIC_ORIGIN>/auth/sso/callback`。身份提供方需支持发现文档、授权码、PKCE S256、客户端密钥 Basic 认证和 RS256 签名的 ID Token。仅支持一个签发方。
+`--sso` 和密码演示模板 `--auth` 互斥。`rapid_server::sso` 支持两种模式与四层账号同步机制：
 
-| 服务端环境变量 | 设置 |
-|---|---|
-| `RAPID_PUBLIC_ORIGIN` | 用户访问的站点源，如 `https://portal.example.org`。本地 Vite 默认用 `http://127.0.0.1:5173` |
-| `RAPID_OIDC_ISSUER` | 提供方公布的精确 issuer，可带租户路径 |
-| `RAPID_OIDC_CLIENT_ID` | 注册的客户端 ID |
-| `RAPID_OIDC_CLIENT_SECRET` | 用服务端密钥管理器注入，禁止写入仓库、前端环境变量或站点文案 |
-| `RAPID_OIDC_SUBJECTS` | 授权登录的非空 JSON 字符串数组，如 `["employee-42"]`，值来自该 issuer 的 `sub` |
+1. **不可变主键 `(issuer, subject)`**：业务表永远外键关联 `identity.key()` / `identity.account_key()`，不以可变的 `username` 或 `email` 为主键。
+2. **只读账号投影与惰性刷新（`AccountStore`）**：支持内存（默认）或 SQLite（`RAPID_ACCOUNT_SYNC_DB`）持久投影，保存 `username / email / name / picture / plan / expire_at / roles / synced_at / revoked_before`；用户可在改名或升级会员后调用同源 `POST /auth/sync` 立即刷新，平时按 `RAPID_SYNC_TTL_SECS`（默认 120 秒）惰性同步。
+3. **多实例抗重启会话与即时全局吊销**：配置 32+ 字节 `RAPID_SESSION_SECRET` 即启用 HMAC-SHA256 签名会话（`rs1.*`），支持多实例与重启不掉线；配置 `RAPID_SYNC_WEBHOOK_SECRET` 即启用 `POST /auth/sso/sync`（`X-Rapid-Signature: sha256=<hex>`），支持 `account.updated` / `account.revoked` / `account.deleted` 毫秒级同步与踢出；OIDC 模式同时支持 Back-Channel Logout 1.0（`POST /auth/sso/backchannel-logout`），用户亦可调用 `POST /auth/logout?all=1` 吊销全部设备会话。
+4. **双模式接入**：
+   - **OIDC 模式（默认，`RAPID_SSO_MODE=oidc`）**：标准发现文档 + 授权码 + PKCE S256 + RS256/ES256 ID Token + 可选 UserInfo 同步。
+   - **Lilyco 同域模式（`RAPID_SSO_MODE=lilyco`）**：直接读取 `.lilyco42.top` 共享 `lilyco_session` Cookie（支持多个同名 Cookie 防遮蔽）与 `Authorization: Bearer`（CLI/Agent 免 Cookie CSRF）；配置 `RAPID_LILYCO_SESSION_SECRET` 后本地零延迟校验 `ls2.*` 签名令牌，并在主站短暂不可达时优雅降级到签名声明，主站明确返回 401 时立即拒绝。
 
-只允许回环地址本地联调使用 HTTP。Vite、Caddy 和 Pingap 均转发 `/auth/*`。使用外部 TLS 入口时保留浏览器原始 Origin。Compose 仅向 API 容器透传上述变量。启动失败时先检查环境变量、发现文档和密钥集。生成项目使用本地 Cargo 补丁时，容器构建上下文也要能访问补丁路径，或在发布依赖后移除补丁。
+| 服务端环境变量 | 模式 | 设置 |
+|---|---|---|
+| `RAPID_PUBLIC_ORIGIN` | 通用 | 用户访问的站点源，如 `https://portal.lilyco42.top`。本地 Vite 默认用 `http://127.0.0.1:5173` |
+| `RAPID_SSO_MODE` | 通用 | `oidc`（默认）或 `lilyco` |
+| `RAPID_AUTH_POLICY` | 通用 | `allowlist`（OIDC 默认）、`authenticated`（Lilyco 默认）或 `roles` |
+| `RAPID_OIDC_SUBJECTS` | allowlist | 授权登录的非空 JSON 字符串数组，如 `["employee-42"]` |
+| `RAPID_AUTH_ROLES` | roles | 至少需满足一个的角色 JSON 数组，如 `["admin","pro"]` |
+| `RAPID_OIDC_ISSUER` / `CLIENT_ID` / `CLIENT_SECRET` | oidc | 提供方精确 issuer 与客户端凭据（密钥仅注入服务端） |
+| `RAPID_LILYCO_ACCOUNT_ORIGIN` | lilyco | 主账号服务源，默认 `https://lilyco42.top` |
+| `RAPID_LILYCO_SESSION_SECRET` | lilyco | 可选共享密钥，启用 `ls2.*` 令牌本地零延迟校验 |
+| `RAPID_SESSION_SECRET` | 通用 | 可选（≥32 字节），启用跨重启与多实例的 `rs1.*` 签名会话 |
+| `RAPID_SESSION_TTL_SECS` / `RAPID_SYNC_TTL_SECS` | 通用 | 会话上限（默认 28800 秒）与资料同步周期（默认 120 秒） |
+| `RAPID_ACCOUNT_SYNC_DB` | 通用 | 可选 SQLite 路径，持久化 `rapid_accounts` 投影与吊销水位 |
+| `RAPID_SYNC_WEBHOOK_SECRET` | 通用 | 可选（≥32 字节），开启 `POST /auth/sso/sync` 实时推送 |
 
-1. 浏览器打开 `GET /auth/sso/login`。一次性登录记录保存五分钟，并用独立的 HttpOnly Cookie 绑定浏览器。
-2. 回调校验 state、PKCE、签名、issuer、audience、有效期、nonce 和账号白名单。通过后轮换本地会话并返回根路径。全栈网关显示工作台，直接访问 API 时继续跳转到账号信息。浏览器仅获得随机会话标识。
-3. `GET /auth/me` 返回 issuer 和 subject。中间件同时向 Axum 请求添加 `Extension<Identity>`。所有准入用户都能调用受保护接口，更细粒度的角色、租户和记录授权由应用实现。
-4. 写请求和 `POST /auth/logout` 必须带匹配的 Origin。退出仅结束本应用会话。登录和回调、健康检查、就绪检查及 robots 文件公开，业务接口、OpenAPI 和文档要求登录。
-5. 会话在进程内保存八小时，有容量上限，重启会失效。适合单实例或粘性路由。密钥集在启动时加载，提供方轮换签名密钥后应重启服务。外部网关应限制登录流量，避免记录回调查询串。
+只允许回环地址本地联调使用 HTTP。Vite、Caddy 和 Pingap 均转发 `/auth/*`。使用外部 TLS 入口时保留浏览器原始 Origin。Compose 仅向 API 容器透传上述变量，`lilyco-rapid dev` 自动将所有密钥环境变量从 `cargo build` / `pnpm` / `vite` 子进程中剥离。
 
-已有 Rapid 服务可以在连接后调用 `rapid_server::sso::protect(router, config).await?`。使用 facade 的应用开启 `lilyco/rapid-sso`，调用 `lilyco::rapid::sso`。在根路由组合好后包裹一次。模板通过前端服务器独立托管静态页。直接包裹带静态文件的整个 Router 也会保护其静态回退路由。
+已有 Rapid 服务可以在连接后调用 `rapid_server::sso::protect(router, config).await?` 或 `protect_with_store(router, config, store).await?`。处理函数可通过 `Extension<Identity>` 读取当前用户，通过 `Extension<Arc<dyn AccountStore>>` 读取本地同步投影。使用 facade 的应用开启 `lilyco/rapid-sso`，调用 `lilyco::rapid::sso`。
 
 ## 公开页、SEO 与生成式搜索
 

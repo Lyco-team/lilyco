@@ -27,4 +27,4 @@ docker compose up --build -d
 
 - `pnpm --dir web build` 检查中英文词典、占位符和模板文案。两份 `web/src/strings*.toml` 同步维护，资源和字段显示名使用 `label_<标识符>`。
 - `web/site.toml` 的 `origin` 留空时禁止抓取。配置 HTTPS 源和中英文内容后，构建生成双语静态介绍页、robots、sitemap 和 llms.txt。工作台仍标记为 noindex。
-- 使用 `--sso` 创建时，服务端需要 `RAPID_PUBLIC_ORIGIN`、`RAPID_OIDC_ISSUER`、`RAPID_OIDC_CLIENT_ID`、`RAPID_OIDC_CLIENT_SECRET` 和 `RAPID_OIDC_SUBJECTS`（非空 JSON 字符串数组）。客户端密钥只注入服务端，注册回调为 `<RAPID_PUBLIC_ORIGIN>/auth/sso/callback`。登录使用 `GET /auth/sso/login`，退出使用同源 `POST /auth/logout`。内存会话适合单实例。
+- 使用 `--sso` 创建时，默认走 OIDC 模式（需 `RAPID_PUBLIC_ORIGIN`、`RAPID_OIDC_ISSUER`、`RAPID_OIDC_CLIENT_ID`、`RAPID_OIDC_CLIENT_SECRET` 和 `RAPID_OIDC_SUBJECTS`），也可设 `RAPID_SSO_MODE=lilyco` 直接接入 `*.lilyco42.top` 共享 `lilyco_session` 会话。可选配 `RAPID_AUTH_POLICY`（`allowlist` / `authenticated` / `roles`）、`RAPID_SESSION_SECRET`（多实例抗重启签名会话 `rs1.*`）、`RAPID_ACCOUNT_SYNC_DB`（SQLite 账号投影与吊销表）及 `RAPID_SYNC_WEBHOOK_SECRET`（`POST /auth/sso/sync` 实时资料同步与即时踢出）。业务表只应外键关联 `(issuer, subject)`，余额/配额统一实时查询主站账本。

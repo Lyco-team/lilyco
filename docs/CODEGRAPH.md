@@ -89,8 +89,8 @@ Windows 包在 `tests/notices.py` 对 `packaging/webview2-sdk.json` 固定的官
 | `lilyco-core` | 0.3.2 | serde/thiserror | 领域模型 + 执行语义 + 校验，零 UI 依赖 |
 | `lilyco-no_std` | 0.1.1 | heapless（可选 cap-std/ureq/extism） | 无分配 Agent 核心；`std`/`llm-*`/`wasm-tools` 由 feature 门控 |
 | `rapid-core` | 0.1.0 | lilyco-no_std + serde | 类型化 API 核心（schema feature 提供 JSON Schema） |
-| `rapid-server` | 0.1.10 | rapid-core + axum + SQLite/可选 SQLx/Mongo/SeaORM | Axum 运行时、OpenAPI、Swagger UI 或 Scalar、可选 auth / OIDC SSO、多存储驱动 |
-| `lilyco-rapid` | 0.1.13 | clap/include_dir | 脚手架/CLI：生成并运行类型化全栈项目（--auth / --sso / 多语言 Web 模板、Workers + Wasm + D1） |
+| `rapid-server` | 0.1.11 | rapid-core + axum + SQLite/可选 SQLx/Mongo/SeaORM | Axum 运行时、OpenAPI、Swagger UI 或 Scalar、可选 auth / 双模 SSO 与账号同步、多存储驱动 |
+| `lilyco-rapid` | 0.1.14 | clap/include_dir | 脚手架/CLI：生成并运行类型化全栈项目（--auth / --sso / 多语言 Web 模板、Workers + Wasm + D1） |
 | `lilyco-macros` | 0.3.0 | syn/quote | `#[derive(App)]` / `#[derive(ValueEnum)]` 代码生成 |
 | `lilyco-cli` | 0.3.0 | core + clap | schema → clap 渲染 + 内置标志 + 输出格式化 |
 | `lilyco-tui` | 0.3.0 | core + ratatui | ratatui 表单状态机（单/多命令），不持有执行逻辑 |
@@ -204,7 +204,7 @@ Android/Termux：`lilyco --no-default-features` 剩 CLI+MCP（crossterm/axum 被
 
 | 符号 | 位置 | 说明 |
 |---|---|---|
-| `Config::from_env` / `protect` | `crates/rapid-server/src/sso.rs:52,214` | 可选 `sso`。鉴权中间件 `authorize:267`、`login:297`、`callback:332`、`Provider::exchange:184`。facade `crates/lilyco/src/rapid.rs:17` 通过 `rapid-sso` 导出 |
+| `Config::from_env` / `protect` / `protect_with_store` | `crates/rapid-server/src/sso/mod.rs`（含 `oidc.rs`、`lilyco.rs`、`store.rs`、`token.rs`） | 可选 `sso`。支持 OIDC（PKCE + UserInfo 同步 + Back-Channel Logout）与 Lilyco 共享 Cookie（`ls2.*` + `/api/v1/account/session`）双驱动，内置 `AccountStore`（内存/SQLite 账号投影与吊销表）、`rs1.*` 无状态签名会话、`POST /auth/sync` 与 HMAC `POST /auth/sso/sync` 推送。facade `crates/lilyco/src/rapid.rs:17` 通过 `rapid-sso` 导出 |
 | `Api::make_router` | `crates/rapid-server/src/lib.rs:116,160` | 静态目录的 robots 文件优先，否则 API 默认禁止抓取。加速层 Caddy 规则见 `src/accel.rs:233` |
 | `scaffold::populate` / `frontend::write` | `crates/lilyco-rapid/src/scaffold.rs:70`、`src/frontend.rs:75` | 登录策略和前端模板装配，SSO 服务入口位于 `templates/lib.sso.rs` |
 | `deploy::generate` / `deploy::run` | `crates/lilyco-rapid/src/deploy.rs:40,110` | new --serverless 和 deploy --target cloudflare。ops/worker/src/lib.rs 复用 Resource，runtime.mjs 处理 D1，access.mjs 校验 JWT |

@@ -84,6 +84,9 @@ impl Api {
         cargo
             .current_dir(&self.project)
             .env_remove("RAPID_OIDC_CLIENT_SECRET")
+            .env_remove("RAPID_SESSION_SECRET")
+            .env_remove("RAPID_SYNC_WEBHOOK_SECRET")
+            .env_remove("RAPID_LILYCO_SESSION_SECRET")
             .arg("build");
         if self.project.join("Cargo.lock").is_file() {
             cargo.arg("--locked");
@@ -160,7 +163,11 @@ impl WebSetup {
         command
             .current_dir(&dir)
             .env_remove("RAPID_OIDC_CLIENT_SECRET")
-            .env_remove("RAPID_OIDC_SUBJECTS");
+            .env_remove("RAPID_OIDC_SUBJECTS")
+            .env_remove("RAPID_AUTH_ROLES")
+            .env_remove("RAPID_SESSION_SECRET")
+            .env_remove("RAPID_SYNC_WEBHOOK_SECRET")
+            .env_remove("RAPID_LILYCO_SESSION_SECRET");
         if frozen {
             command.args(["install", "--frozen-lockfile", "--prefer-offline"]);
         } else {
@@ -182,6 +189,10 @@ impl WebSetup {
         let child = Command::new("node")
             .env_remove("RAPID_OIDC_CLIENT_SECRET")
             .env_remove("RAPID_OIDC_SUBJECTS")
+            .env_remove("RAPID_AUTH_ROLES")
+            .env_remove("RAPID_SESSION_SECRET")
+            .env_remove("RAPID_SYNC_WEBHOOK_SECRET")
+            .env_remove("RAPID_LILYCO_SESSION_SECRET")
             .current_dir(&self.dir)
             .arg("node_modules/vite/bin/vite.js")
             .spawn()?;

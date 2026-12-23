@@ -78,7 +78,7 @@ fn populate(
     }
     let workspace = if project.sso {
         WORKSPACE
-            .replace("0.1.8", "0.1.10")
+            .replace("0.1.8", "0.1.11")
             .replace("features = []", "features = [\"sso\"]")
     } else if project.auth {
         WORKSPACE.replace("features = []", "features = [\"auth\"]")
@@ -132,7 +132,7 @@ fn populate(
     if project.sso {
         let compose = fs::read_to_string(path.join("compose.yaml"))?.replacen(
             "  api:\n",
-            "  api:\n    environment:\n      RAPID_PUBLIC_ORIGIN:\n      RAPID_OIDC_ISSUER:\n      RAPID_OIDC_CLIENT_ID:\n      RAPID_OIDC_CLIENT_SECRET:\n      RAPID_OIDC_SUBJECTS:\n",
+            "  api:\n    environment:\n      RAPID_PUBLIC_ORIGIN:\n      RAPID_SSO_MODE:\n      RAPID_AUTH_POLICY:\n      RAPID_AUTH_ROLES:\n      RAPID_OIDC_ISSUER:\n      RAPID_OIDC_CLIENT_ID:\n      RAPID_OIDC_CLIENT_SECRET:\n      RAPID_OIDC_SUBJECTS:\n      RAPID_SESSION_SECRET:\n      RAPID_SESSION_TTL_SECS:\n      RAPID_SYNC_TTL_SECS:\n      RAPID_SYNC_WEBHOOK_SECRET:\n      RAPID_ACCOUNT_SYNC_DB:\n      RAPID_LILYCO_ACCOUNT_ORIGIN:\n      RAPID_LILYCO_SESSION_SECRET:\n",
             1,
         );
         put(path, "compose.yaml", compose.as_bytes())?;

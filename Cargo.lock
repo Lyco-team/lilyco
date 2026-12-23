@@ -3281,7 +3281,7 @@ dependencies = [
 
 [[package]]
 name = "lilyco-rapid"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "clap",
  "ctrlc",
@@ -4704,16 +4704,18 @@ dependencies = [
 
 [[package]]
 name = "rapid-server"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "argon2",
  "async-trait",
  "axum",
  "axum-extra",
  "axum-login",
+ "base64 0.22.1",
  "casbin",
  "clap",
  "futures-core",
+ "hmac 0.12.1",
  "libsql-hrana",
  "moka",
  "mongodb",
@@ -4727,7 +4729,9 @@ dependencies = [
  "sea-orm",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "sqlx",
+ "subtle",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
