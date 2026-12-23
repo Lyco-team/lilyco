@@ -5,7 +5,8 @@ import type { MessageKey } from "./message-keys";
 import { observe } from "./reactivity";
 
 const catalogs = { en: parse(english), "zh-CN": parse(chinese) };
-const storageKey = "rapid.language";
+const storageKey = "lyco.language";
+const legacyStorageKey = "rapid.language";
 const listeners = new Set<() => void>();
 export function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -13,7 +14,9 @@ export function subscribe(listener: () => void) {
 }
 
 function saved() {
-  try { return localStorage.getItem(storageKey); } catch { return null; }
+  try {
+    return localStorage.getItem(storageKey) ?? localStorage.getItem(legacyStorageKey);
+  } catch { return null; }
 }
 function normalize(value: string | null): keyof typeof catalogs | "system" {
   return value === "zh-CN" || value === "en" ? value : "system";
@@ -41,7 +44,10 @@ function update() {
 }
 export function selectLanguage(value: string) {
   preference = normalize(value);
-  try { localStorage.setItem(storageKey, preference); } catch { /* In-memory preference. */ }
+  try {
+    localStorage.setItem(storageKey, preference);
+    localStorage.setItem(legacyStorageKey, preference);
+  } catch { /* In-memory preference. */ }
   update();
 }
 export function text(key: MessageKey): string {
