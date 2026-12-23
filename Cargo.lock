@@ -3290,6 +3290,8 @@ dependencies = [
  "hex",
  "include_dir",
  "notify",
+ "rapid-server",
+ "serde_json",
  "tempfile",
 ]
 

@@ -4,6 +4,7 @@ use std::process::Command as Process;
 
 use clap::{Parser, Subcommand, ValueEnum};
 
+mod commerce;
 mod database;
 mod deploy;
 mod frontend;
@@ -33,6 +34,11 @@ enum Command {
     Generate {
         #[command(subcommand)]
         kind: Generate,
+    },
+    /// Validate or batch-push a declarative catalog.toml (SPU -> SKU -> Promotions).
+    Commerce {
+        #[command(subcommand)]
+        action: commerce::Action,
     },
     /// Export records or import them into an empty target database.
     Data {
@@ -188,6 +194,7 @@ fn execute(cli: Cli) -> Result<()> {
             };
             run::dev(&dir, web, runtime)?;
         }
+        Command::Commerce { action } => commerce::run(action)?,
         Command::Data {
             action,
             dir,
