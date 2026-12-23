@@ -11,6 +11,7 @@ mod error;
 pub use error::ApiError;
 mod openapi;
 pub mod openui;
+pub mod perf;
 #[cfg(feature = "sso")]
 pub mod sso;
 mod store;

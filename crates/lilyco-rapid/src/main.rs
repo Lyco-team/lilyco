@@ -8,6 +8,7 @@ mod commerce;
 mod database;
 mod deploy;
 mod frontend;
+mod perf;
 mod resource;
 mod run;
 mod runtime;
@@ -39,6 +40,11 @@ enum Command {
     Commerce {
         #[command(subcommand)]
         action: commerce::Action,
+    },
+    /// Scan live endpoints for redirect chains, edge cache hits, and asset budgets.
+    Perf {
+        #[command(subcommand)]
+        action: perf::Action,
     },
     /// Export records or import them into an empty target database.
     Data {
@@ -195,6 +201,7 @@ fn execute(cli: Cli) -> Result<()> {
             run::dev(&dir, web, runtime)?;
         }
         Command::Commerce { action } => commerce::run(action)?,
+        Command::Perf { action } => perf::run(action)?,
         Command::Data {
             action,
             dir,
