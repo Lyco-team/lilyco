@@ -17,4 +17,6 @@ Provide a single pure-Rust (`#![forbid(unsafe_code)]`), zero-C-dependency crate 
 | Linux X11 | `linux_x11` | `_NET_WM_WINDOW_TYPE_DOCK` / `ABOVE` + `XShape` click-through |
 | Windows | `windows` | `WS_EX_LAYERED \| WS_EX_TRANSPARENT \| WS_EX_TOPMOST \| WS_EX_TOOLWINDOW \| WS_EX_NOACTIVATE` |
 | macOS | `macos` | `NSWindow` (`Borderless` + `FloatingLevel` + `ignoresMouseEvents` + `CanJoinAllSpaces`) |
+| Android (API 26+) | `android` | `WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY` (`2038`) + `FLAG_NOT_FOCUSABLE \| FLAG_NOT_TOUCHABLE \| FLAG_LAYOUT_IN_SCREEN` (`SYSTEM_ALERT_WINDOW` + Foreground Service) |
+| HarmonyOS / OHOS | `harmony_os` | `WindowType.TYPE_FLOAT` + `setWindowTouchable(false)` (`ohos.permission.SYSTEM_FLOAT_WINDOW`) |
 | OBS / WebView | `web_obs` | Transparent HTML5 + SSE renderer (`render_web_overlay_html`, `?mode=scroll\|lyrics\|hybrid`) |

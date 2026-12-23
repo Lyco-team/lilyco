@@ -5,6 +5,8 @@
 //! - Linux X11 (`_NET_WM_WINDOW_TYPE_DOCK` + `XShape` click-through fallback)
 //! - Windows (`WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`)
 //! - macOS (`NSWindowStyleMaskBorderless` + `NSFloatingWindowLevel` + `ignoresMouseEvents`)
+//! - Android (`WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY` + `FLAG_NOT_TOUCHABLE` + Foreground Service)
+//! - HarmonyOS / OpenHarmony (`WINDOW_TYPE_FLOAT` + `setWindowTouchable(false)`)
 //! - Universal Web / OBS / Mobile WebView fallback
 
 #![forbid(unsafe_code)]
@@ -25,6 +27,8 @@ pub enum PlatformKind {
     LinuxX11,
     Windows,
     MacOs,
+    Android,
+    HarmonyOs,
     WebObs,
 }
 
@@ -66,8 +70,49 @@ impl Win32OverlayFlags {
     }
 }
 
+/// Android `WindowManager.LayoutParams` constants for click-through system overlays (API 26+).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AndroidOverlayParams {
+    /// `WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY` (`2038`, requires `SYSTEM_ALERT_WINDOW`).
+    pub layout_type: u32,
+    /// `FLAG_NOT_FOCUSABLE` (`0x0000_0008`).
+    pub flag_not_focusable: u32,
+    /// `FLAG_NOT_TOUCHABLE` (`0x0000_0010`).
+    pub flag_not_touchable: u32,
+    /// `FLAG_LAYOUT_IN_SCREEN` (`0x0000_0100`).
+    pub flag_layout_in_screen: u32,
+}
+
+impl AndroidOverlayParams {
+    pub const STANDARD: Self = Self {
+        layout_type: 2038,
+        flag_not_focusable: 0x0000_0008,
+        flag_not_touchable: 0x0000_0010,
+        flag_layout_in_screen: 0x0000_0100,
+    };
+
+    /// Compute combined `WindowManager.LayoutParams.flags` bitmask.
+    pub fn combined_flags(click_through: bool) -> u32 {
+        let s = Self::STANDARD;
+        let base = s.flag_not_focusable | s.flag_layout_in_screen;
+        if click_through {
+            base | s.flag_not_touchable
+        } else {
+            base
+        }
+    }
+}
+
 /// Detect the current host's best floating overlay platform.
 pub fn detect_platform() -> PlatformKind {
+    #[cfg(target_os = "android")]
+    {
+        return PlatformKind::Android;
+    }
+    #[cfg(target_env = "ohos")]
+    {
+        return PlatformKind::HarmonyOs;
+    }
     #[cfg(target_os = "windows")]
     {
         return PlatformKind::Windows;
@@ -121,6 +166,24 @@ pub fn capabilities() -> PlatformCapabilities {
             supports_fullscreen_overlay: true,
             native_window_hint:
                 "AppKit NSWindow (Borderless + FloatingLevel + ignoresMouseEvents + CanJoinAllSpaces)"
+                    .into(),
+        },
+        PlatformKind::Android => PlatformCapabilities {
+            platform: PlatformKind::Android,
+            supports_click_through: true,
+            supports_fullscreen_overlay: true,
+            native_window_hint: format!(
+                "Android WindowManager TYPE_APPLICATION_OVERLAY ({}, flags=0x{:08X}, SYSTEM_ALERT_WINDOW)",
+                AndroidOverlayParams::STANDARD.layout_type,
+                AndroidOverlayParams::combined_flags(true)
+            ),
+        },
+        PlatformKind::HarmonyOs => PlatformCapabilities {
+            platform: PlatformKind::HarmonyOs,
+            supports_click_through: true,
+            supports_fullscreen_overlay: true,
+            native_window_hint:
+                "HarmonyOS WindowType.TYPE_FLOAT (setWindowTouchable(false) + ohos.permission.SYSTEM_FLOAT_WINDOW)"
                     .into(),
         },
         PlatformKind::WebObs => PlatformCapabilities {

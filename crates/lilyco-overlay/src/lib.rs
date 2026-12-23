@@ -21,8 +21,8 @@ pub use config::{
 pub use engine::DanmakuEngine;
 pub use model::{DanmakuItem, DanmakuKind, DanmakuStyle, LyricHud, RenderItem, RenderRect};
 pub use platform::{
-    HeadlessBackend, OverlayBackend, PlatformCapabilities, PlatformKind, Win32OverlayFlags,
-    capabilities, detect_platform,
+    AndroidOverlayParams, HeadlessBackend, OverlayBackend, PlatformCapabilities, PlatformKind,
+    Win32OverlayFlags, capabilities, detect_platform,
 };
 pub use web::render_web_overlay_html;
 
@@ -84,6 +84,18 @@ mod tests {
         assert_ne!(click, solid);
         assert_eq!(click & Win32OverlayFlags::STANDARD.ws_ex_transparent, 0x20);
         assert_eq!(solid & Win32OverlayFlags::STANDARD.ws_ex_transparent, 0);
+
+        let android_click = AndroidOverlayParams::combined_flags(true);
+        let android_solid = AndroidOverlayParams::combined_flags(false);
+        assert_eq!(AndroidOverlayParams::STANDARD.layout_type, 2038);
+        assert_eq!(
+            android_click & AndroidOverlayParams::STANDARD.flag_not_touchable,
+            0x10
+        );
+        assert_eq!(
+            android_solid & AndroidOverlayParams::STANDARD.flag_not_touchable,
+            0
+        );
 
         let caps = capabilities();
         assert!(!caps.native_window_hint.is_empty());

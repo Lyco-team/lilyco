@@ -86,7 +86,7 @@ jobs:
           export CC_aarch64_linux_android="$NDK_BIN/aarch64-linux-android24-clang"
           export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK_BIN/aarch64-linux-android24-clang"
-          cargo check -p lilyco-core -p lilyco-cli -p lilyco-mcp -p lilyco --no-default-features --target aarch64-linux-android
+          cargo check -p lilyco-core -p lilyco-cli -p lilyco-mcp -p lilyco-overlay -p lilyco --no-default-features --target aarch64-linux-android
 
   companion:
     name: companion (aarch64 musl headless)
