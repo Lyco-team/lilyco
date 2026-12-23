@@ -2,7 +2,7 @@
 //!
 //! Shared across `lyblive`, `lilyco-music-studio`, and desktop/OBS/WebView hosts:
 //! - Deterministic collision-free scrolling lane layout (`DanmakuEngine`)
-//! - Externalized TOML config (`OverlayConfig`)
+//! - Externalized TOML config & bilingual copy (`OverlayConfig`, `OverlayI18n`)
 //! - Cross-platform capability & native style descriptors (Linux Wayland layer-shell / X11,
 //!   Windows `WS_EX_LAYERED | WS_EX_TRANSPARENT`, macOS `NSWindow`, universal Web/OBS SSE)
 
@@ -15,7 +15,8 @@ pub mod platform;
 pub mod web;
 
 pub use config::{
-    DisplayMode, OverlayBehavior, OverlayBounds, OverlayConfig, OverlayError, OverlayTypography,
+    DisplayMode, OverlayBehavior, OverlayBounds, OverlayConfig, OverlayError, OverlayI18n,
+    OverlayLocale, OverlayTypography,
 };
 pub use engine::DanmakuEngine;
 pub use model::{DanmakuItem, DanmakuKind, DanmakuStyle, LyricHud, RenderItem, RenderRect};
@@ -39,27 +40,37 @@ mod tests {
     }
 
     #[test]
-    fn starter_toml_parses_and_validates() {
+    fn starter_toml_and_bilingual_i18n_parse_and_validate() {
         let cfg = OverlayConfig::from_toml_str(OverlayConfig::starter_toml())
             .expect("starter overlay TOML must parse");
         assert_eq!(cfg.mode, DisplayMode::Hybrid);
         assert_eq!(cfg.behavior.lanes, 6);
         assert!(cfg.behavior.click_through);
+
+        let i18n = OverlayI18n::bundled().expect("bundled i18n.toml must parse");
+        assert!(!i18n.zh_cn.idle_song.is_empty());
+        assert!(!i18n.en.idle_song.is_empty());
+
+        // Zero-trust rejection of unknown fields and out-of-range values
+        assert!(OverlayConfig::from_toml_str("unknown_key = 1").is_err());
+        assert!(OverlayConfig::from_toml_str("[typography]\nfont_size = 0.0\n").is_err());
+        assert!(OverlayConfig::from_toml_str("[behavior]\nmax_on_screen = 0\n").is_err());
+        assert!(serde_json::from_str::<LyricHud>(r#"{"title":"a","extra":1}"#).is_err());
     }
 
     #[test]
     fn allocates_non_overlapping_lanes_and_evicts_expired_scroll_items() {
         let mut engine = DanmakuEngine::new(OverlayConfig::default());
-        let id1 = engine.push(sample_dm("观众A", "点歌 晴天")).expect("push 1");
+        let id1 = engine
+            .push(sample_dm("观众A", "点歌 晴天"))
+            .expect("push 1");
         let id2 = engine.push(sample_dm("观众B", "好听 666")).expect("push 2");
         assert_ne!(id1, id2);
 
         let frame1 = engine.step(0.1);
         assert_eq!(frame1.len(), 2);
-        // Distinct lanes -> distinct vertical `y` coordinates (zero overlap!)
         assert_ne!(frame1[0].rect.y, frame1[1].rect.y);
 
-        // Advance enough time for both scroll items to exit the left edge.
         for _ in 0..80 {
             engine.step(0.25);
         }
@@ -81,5 +92,6 @@ mod tests {
         assert!(html.contains("EventSource(\"/api/events\")"));
         assert!(html.contains("spawnDanmaku"));
         assert!(html.contains("activeLyric"));
+        assert!(html.contains("Requested by:"));
     }
 }

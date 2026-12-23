@@ -9,13 +9,18 @@ use crate::{
     model::{DanmakuItem, DanmakuKind, LyricHud, RenderItem, RenderRect},
 };
 
-#[derive(Debug, Clone)]
-struct ActiveSlot {
-    item: DanmakuItem,
+#[derive(Debug, Clone, Copy)]
+struct SlotMotion {
     lane: usize,
     x: f32,
     width: f32,
     remaining_sec: f32,
+}
+
+#[derive(Debug, Clone)]
+struct ActiveSlot {
+    item: DanmakuItem,
+    motion: SlotMotion,
 }
 
 /// Core layout engine holding active danmaku tracks and current synced lyrics HUD.
@@ -89,10 +94,12 @@ impl DanmakuEngine {
         let id = item.id;
         self.slots.push(ActiveSlot {
             item,
-            lane,
-            x: start_x,
-            width,
-            remaining_sec,
+            motion: SlotMotion {
+                lane,
+                x: start_x,
+                width,
+                remaining_sec,
+            },
         });
         Ok(id)
     }
@@ -103,16 +110,16 @@ impl DanmakuEngine {
         let speed = self.config.behavior.speed_px_per_sec;
         for slot in &mut self.slots {
             match slot.item.style.kind {
-                DanmakuKind::Scroll => slot.x -= speed * dt,
+                DanmakuKind::Scroll => slot.motion.x -= speed * dt,
                 DanmakuKind::Top | DanmakuKind::Bottom | DanmakuKind::Notice => {
-                    slot.remaining_sec -= dt;
+                    slot.motion.remaining_sec -= dt;
                 }
             }
         }
         self.slots.retain(|slot| match slot.item.style.kind {
-            DanmakuKind::Scroll => slot.x + slot.width > -24.0,
+            DanmakuKind::Scroll => slot.motion.x + slot.motion.width > -24.0,
             DanmakuKind::Top | DanmakuKind::Bottom | DanmakuKind::Notice => {
-                slot.remaining_sec > 0.0
+                slot.motion.remaining_sec > 0.0
             }
         });
 
@@ -126,9 +133,9 @@ impl DanmakuEngine {
                 label: format_label(&slot.item),
                 color: slot.item.style.color.clone(),
                 rect: RenderRect {
-                    x: slot.x,
-                    y: top_margin + (slot.lane as f32) * lane_height,
-                    width: slot.width,
+                    x: slot.motion.x,
+                    y: top_margin + (slot.motion.lane as f32) * lane_height,
+                    width: slot.motion.width,
                     opacity,
                 },
             })
@@ -149,8 +156,8 @@ impl DanmakuEngine {
             let right_edge = self
                 .slots
                 .iter()
-                .filter(|s| s.lane == lane && s.item.style.kind == kind)
-                .map(|s| s.x + s.width)
+                .filter(|s| s.motion.lane == lane && s.item.style.kind == kind)
+                .map(|s| s.motion.x + s.motion.width)
                 .fold(f32::NEG_INFINITY, f32::max);
             if right_edge == f32::NEG_INFINITY {
                 return lane;

@@ -110,9 +110,25 @@ impl OverlayConfig {
                 "bounds must be at least 120x60".into(),
             ));
         }
-        if cfg.behavior.lanes == 0 || cfg.behavior.speed_px_per_sec <= 0.0 {
+        if cfg.behavior.lanes == 0
+            || cfg.behavior.max_on_screen == 0
+            || !cfg.behavior.speed_px_per_sec.is_finite()
+            || cfg.behavior.speed_px_per_sec <= 0.0
+        {
             return Err(OverlayError::InvalidConfig(
-                "lanes and speed_px_per_sec must be positive".into(),
+                "lanes, max_on_screen, and speed_px_per_sec must be finite and positive".into(),
+            ));
+        }
+        if !cfg.typography.font_size.is_finite()
+            || cfg.typography.font_size <= 0.0
+            || !cfg.typography.stroke_width.is_finite()
+            || cfg.typography.stroke_width < 0.0
+            || !cfg.typography.opacity.is_finite()
+            || !(0.05..=1.0).contains(&cfg.typography.opacity)
+        {
+            return Err(OverlayError::InvalidConfig(
+                "typography font_size (>0), stroke_width (>=0), and opacity (0.05..=1.0) must be valid"
+                    .into(),
             ));
         }
         Ok(cfg)
@@ -140,5 +156,35 @@ speed_px_per_sec = 185.0
 max_on_screen = 60
 click_through = true
 "#
+    }
+}
+
+/// Externalized single-locale UI copy loaded from `i18n.toml` (4 fields, Rule of 4).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct OverlayLocale {
+    pub idle_song: String,
+    pub idle_lyric: String,
+    pub waiting_status: String,
+    pub requester_prefix: String,
+}
+
+/// Bilingual overlay copy bundle (`zh_cn` + `en`) parsed from TOML.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct OverlayI18n {
+    pub zh_cn: OverlayLocale,
+    pub en: OverlayLocale,
+}
+
+impl OverlayI18n {
+    pub const DEFAULT_TOML: &'static str = include_str!("../i18n.toml");
+
+    pub fn from_toml_str(raw: &str) -> Result<Self, OverlayError> {
+        toml::from_str(raw).map_err(|e| OverlayError::InvalidConfig(e.to_string()))
+    }
+
+    pub fn bundled() -> Result<Self, OverlayError> {
+        Self::from_toml_str(Self::DEFAULT_TOML)
     }
 }

@@ -17,6 +17,7 @@ pub enum DanmakuKind {
 
 /// Incoming danmaku item submitted by `lyblive`, `lilyco-music-studio`, or any bot/MCP tool.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct DanmakuItem {
     pub id: u64,
     pub sender: String,
@@ -26,6 +27,7 @@ pub struct DanmakuItem {
 
 /// Visual styling metadata for a single danmaku item.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct DanmakuStyle {
     pub kind: DanmakuKind,
     pub color: String,
@@ -46,6 +48,7 @@ impl Default for DanmakuStyle {
 
 /// Synchronized lyrics HUD payload.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct LyricHud {
     pub title: String,
     pub subtitle: String,

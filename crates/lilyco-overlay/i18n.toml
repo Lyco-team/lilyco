@@ -1,0 +1,13 @@
+# Bilingual UI copy for lilyco-overlay (externalized per /lyco_dev Rule of 4 & i18n policy)
+
+[zh_cn]
+idle_song = "发送「点歌 歌名」自动点播"
+idle_lyric = "Lilyco Overlay · 悬浮弹幕 & 同步歌词"
+waiting_status = "等待连接…"
+requester_prefix = "点歌人: "
+
+[en]
+idle_song = "Send \"request <song>\" to queue music"
+idle_lyric = "Lilyco Overlay · Floating Danmaku & Synced Lyrics"
+waiting_status = "Connecting…"
+requester_prefix = "Requested by: "

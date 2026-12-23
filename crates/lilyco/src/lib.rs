@@ -321,6 +321,7 @@ pub fn run_registry(app_name: &str, registry: Registry) {
         stdin_is_terminal,
         stdout_is_terminal,
     ) {
+        #[cfg(feature = "tui")]
         let default_name = default.map(str::to_string);
         let policy: std::sync::Arc<dyn lilyco_core::safety::SafetyPolicy> =
             std::sync::Arc::new(lilyco_core::safety::Interactive);

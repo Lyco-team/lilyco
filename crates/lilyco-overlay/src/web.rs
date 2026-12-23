@@ -2,11 +2,12 @@
 //! Windows WebView2, macOS WKWebView, and mobile browsers.
 //!
 //! Supports `scroll` (danmaku lanes), `lyrics` (synced LRC HUD), and `hybrid` (both),
-//! with URL query overrides (`?mode=scroll|lyrics|hybrid&opacity=0.9&font=24`).
+//! with URL query overrides (`?mode=scroll|lyrics|hybrid&lang=zh|en&opacity=0.9&font=24`)
+//! and bilingual copy loaded from external `i18n.toml`.
 
 #![forbid(unsafe_code)]
 
-use crate::config::{DisplayMode, OverlayConfig};
+use crate::config::{DisplayMode, OverlayConfig, OverlayI18n};
 
 const OVERLAY_HTML_TEMPLATE: &str = r##"<!doctype html>
 <html lang="zh-CN">
@@ -55,13 +56,21 @@ const OVERLAY_HTML_TEMPLATE: &str = r##"<!doctype html>
   <div id="lyric-hud">
     <img id="cover" class="cover" alt="" />
     <div class="meta">
-      <div id="song" class="song">发送「点歌 歌名」自动点播</div>
-      <div id="lrc" class="lrc">Lilyco Overlay · Scroll &amp; Synced Lyrics</div>
-      <div id="sub" class="sub">等待连接…</div>
+      <div id="song" class="song"></div>
+      <div id="lrc" class="lrc"></div>
+      <div id="sub" class="sub"></div>
     </div>
   </div>
   <script>
+    const I18N = __I18N_JSON__;
     const qs = new URLSearchParams(location.search);
+    const langParam = (qs.get("lang") || navigator.language || "zh").toLowerCase();
+    const t = langParam.startsWith("en") ? I18N.en : I18N.zh_cn;
+    document.documentElement.lang = langParam.startsWith("en") ? "en" : "zh-CN";
+    document.getElementById("song").textContent = t.idle_song;
+    document.getElementById("lrc").textContent = t.idle_lyric;
+    document.getElementById("sub").textContent = t.waiting_status;
+
     const mode = (qs.get("mode") || __DEFAULT_MODE__).toLowerCase();
     const lanes = Math.max(1, Number(qs.get("lanes") || __LANES__));
     const speed = Math.max(40, Number(qs.get("speed") || __SPEED__));
@@ -103,9 +112,9 @@ const OVERLAY_HTML_TEMPLATE: &str = r##"<!doctype html>
       for (const line of (raw || "").split("\n")) {
         const m = /^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\](.*)$/.exec(line.trim());
         if (!m) continue;
-        const t = Number(m[1]) * 60 + Number(m[2]) + Number((m[3] || "0").padEnd(3, "0")) / 1000;
+        const ts = Number(m[1]) * 60 + Number(m[2]) + Number((m[3] || "0").padEnd(3, "0")) / 1000;
         const txt = m[4].trim();
-        if (txt && t <= sec + 0.3) best = txt;
+        if (txt && ts <= sec + 0.3) best = txt;
       }
       return best;
     }
@@ -121,12 +130,12 @@ const OVERLAY_HTML_TEMPLATE: &str = r##"<!doctype html>
       try {
         const s = JSON.parse(ev.data);
         const cur = s.current;
-        document.getElementById("song").textContent = cur ? `${cur.track.name} — ${cur.track.artist}` : "发送「点歌 歌名」自动点播";
+        document.getElementById("song").textContent = cur ? `${cur.track.name} — ${cur.track.artist}` : t.idle_song;
         document.getElementById("cover").src = cur?.track?.cover_url || "";
         const line = cur ? activeLyric(s.lyric, s.position_sec || 0) : "";
-        document.getElementById("lrc").textContent = line || (cur ? "♪ 演奏中…" : "Lilyco Overlay · Scroll & Synced Lyrics");
-        const next = s.queue?.[0] ? ` · 下一首: ${s.queue[0].track.name}` : "";
-        document.getElementById("sub").textContent = cur ? `点歌人: ${cur.requester}${next}` : "等待点歌…";
+        document.getElementById("lrc").textContent = line || (cur ? "♪ …" : t.idle_lyric);
+        const next = s.queue?.[0] ? ` · ${s.queue[0].track.name}` : "";
+        document.getElementById("sub").textContent = cur ? `${t.requester_prefix}${cur.requester}${next}` : t.waiting_status;
       } catch {}
     });
   </script>
@@ -148,6 +157,10 @@ pub fn render_web_overlay_html(config: &OverlayConfig, events_path: &str) -> Str
     let mode_js = serde_json::to_string(default_mode).unwrap_or_else(|_| "\"hybrid\"".to_string());
     let events_js =
         serde_json::to_string(events_path).unwrap_or_else(|_| "\"/api/events\"".to_string());
+    let i18n_json = OverlayI18n::bundled()
+        .ok()
+        .and_then(|bundle| serde_json::to_string(&bundle).ok())
+        .unwrap_or_else(|| "{}".to_string());
 
     OVERLAY_HTML_TEMPLATE
         .replace("__FONT_FAMILY__", &config.typography.font_family)
@@ -157,4 +170,5 @@ pub fn render_web_overlay_html(config: &OverlayConfig, events_path: &str) -> Str
         .replace("__LANES__", &lanes.to_string())
         .replace("__SPEED__", &speed.to_string())
         .replace("__EVENTS_PATH__", &events_js)
+        .replace("__I18N_JSON__", &i18n_json)
 }
