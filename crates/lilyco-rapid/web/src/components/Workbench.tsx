@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowDown, Check, ClipboardList, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { list, remove, save, title, type Collection, type Fields, type Row, type Value } from "@/lib/api";
 import { Button } from "./button";
@@ -78,12 +78,12 @@ export function Workbench({ collection }: { collection: Collection }) {
           <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)}
             placeholder={text("search")} aria-label={text("search")} />
         </label>
-        <span className="muted">{rows.length} {text("loaded")}</span>
+        <span className="muted" role="status">{rows.length} {text("loaded")}</span>
       </div>
       {error && <div className="inline-error" role="alert">{error} <Button variant="secondary" onClick={() => void reload()}>{text("retry")}</Button></div>}
       {loading && rows.length === 0 && <p className="empty" role="status">{text("loading")}</p>}
       {!loading && !error && shown.length === 0 && (
-        <div className="empty"><ClipboardList size={28} /><strong>{text(filter ? "no_matches" : "no_records")}</strong>
+        <div className="empty" role="status"><ClipboardList size={28} /><strong>{text(filter ? "no_matches" : "no_records")}</strong>
           {!filter && <span>{text("empty_help")}</span>}</div>
       )}
       {shown.length > 0 && <div className="record-list">
@@ -128,7 +128,11 @@ function Editor({ action, collection, close, apply }: EditorProps) {
   const [error, setError] = useState("");
   const deleting = action.kind === "delete";
 
-  useEffect(() => { dialog.current?.showModal(); }, []);
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    node?.showModal();
+    return () => node?.close();
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

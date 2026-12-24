@@ -1,17 +1,20 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useSyncExternalStore, useEffect, useState, type FormEvent } from "react";
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, Box, Braces, CircleDot,
   Database, Layers3, LayoutGrid, Orbit, Radio, Sparkles,
 } from "lucide-react";
-import { catalog, databaseReady, exampleFor, title, tryOperation, type Catalog, type Operation } from "@/lib/api";
+import { SignInRequired, catalog, databaseReady, exampleFor, title, tryOperation, type Catalog, type Operation } from "@/lib/api";
 import { Button } from "@/components/button";
 import { Workbench } from "@/components/Workbench";
-import { text } from "@/strings";
+import { installControls, skip } from "@/controls";
+import { setProject, text, language, subscribe } from "@/strings";
 
 type Tab = "workspace" | "api";
-type Connection = "checking" | "api_online" | "api_offline";
+type Connection = "checking" | "api_online" | "api_offline" | "sign_in_required";
 
 export function App() {
+  useSyncExternalStore(subscribe, language);
+  useEffect(installControls, []);
   const [data, setData] = useState<Catalog>();
   const [ready, setReady] = useState<boolean>();
   const [connection, setConnection] = useState<Connection>("checking");
@@ -26,9 +29,9 @@ export function App() {
       if (!active) return;
       setData(value);
       setConnection("api_online");
-      document.title = value.name + " · " + text("studio");
-    }).catch(() => {
-      if (active) setConnection("api_offline");
+      setProject(value.name);
+    }).catch((error: unknown) => {
+      if (active) setConnection(error instanceof SignInRequired ? "sign_in_required" : "api_offline");
     });
     return () => { active = false; };
   }, [attempt]);
@@ -48,9 +51,11 @@ export function App() {
   return (
     <div className="shell">
       <header className="topbar">
-        <a className="brand" href="#workspace" aria-label={text("studio")}><span className="brand-mark"><Box size={20} /></span>
+        <a className="skip" href="#main" onClick={skip}>{text("skip")}</a>
+        <a className="brand" href="#workspace" aria-label={text("brand") + " " + text("studio")}><span className="brand-mark"><Box size={20} /></span>
           <strong>{text("brand")}<span>.</span></strong><span className="brand-divider" /><span className="brand-product">{text("studio")}</span></a>
         <span className={"connection " + connection} role="status"><i />{text(connection)}</span>
+        <div id="preferences" />
       </header>
 
       <aside className="sidebar">
@@ -66,7 +71,7 @@ export function App() {
           <div className="resource-nav">
             <h2>{text("resources")}</h2>
             {data?.collections.map((collection) => (
-              <button key={collection.name} className={selected?.name === collection.name && tab === "workspace" ? "selected" : ""}
+              <button key={collection.name} aria-pressed={selected?.name === collection.name && tab === "workspace"} className={selected?.name === collection.name && tab === "workspace" ? "selected" : ""}
                 onClick={() => { setSelection(collection.name); window.location.hash = "workspace"; }}>
                 <CircleDot size={15} />{title(collection.name)}
               </button>
@@ -76,7 +81,7 @@ export function App() {
         <div className="sidebar-footer"><Orbit size={18} /> <span>{text("runtime")}</span></div>
       </aside>
 
-      <main className="main">
+      <main id="main" className="main" tabIndex={-1}>
         <p className="breadcrumb">{text("workspace")} <span>/</span> {text(tab === "api" ? "api" : "overview")}</p>
         {connection === "api_offline" && <div className="inline-error offline" role="alert">
           {text("network_error")} <Button variant="secondary" onClick={() => {
@@ -98,7 +103,7 @@ export function App() {
               <a href="#api" className="hero-link">{text("view_api")} <ArrowRight size={15} /></a>
             </div>
           </section>
-          <div className="metrics" aria-label={text("overview")}>
+          <div className="metrics" role="group" aria-label={text("overview")}>
             <Metric icon={Layers3} label={text("resources")} value={String(data?.collections.length ?? "—")} />
             <Metric icon={Braces} label={text("contract")} value={data?.version ? "v" + data.version : "—"} />
             <Metric icon={Database} label={data?.storage ?? text("storage")} value={text(ready === undefined ? "checking" : ready ? "storage_ready" : "storage_offline")} />

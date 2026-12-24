@@ -6,3 +6,11 @@
 /web-next/dist/
 /ops/cli/target/
 /.env
+/web/src/message-keys.d.ts
+/web-next/src/message-keys.d.ts
+/worker/node_modules/
+/worker/.wrangler/
+/worker/.dev.vars*
+/worker/.env*
+/worker/pkg/
+/worker/wrangler.local.json

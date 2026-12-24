@@ -90,14 +90,14 @@ Windows 包在 `tests/notices.py` 对 `packaging/webview2-sdk.json` 固定的官
 | `lilyco-no_std` | 0.1.1 | heapless（可选 cap-std/ureq/extism） | 无分配 Agent 核心；`std`/`llm-*`/`wasm-tools` 由 feature 门控 |
 | `lilyco-update` | 0.3.1 | serde/serde_json/sha2/semver/ed25519-dalek（可选 ureq） | 自更新基础件：清单、来源、主机白名单、sha256/签名校验、ETag 缓存；`http` feature 提供网络来源 |
 | `rapid-core` | 0.1.0 | lilyco-no_std + serde | 类型化 API 核心（schema feature 提供 JSON Schema） |
-| `rapid-server` | 0.1.9 | rapid-core + axum + SQLite/可选 SQLx/Mongo/SeaORM | Axum 运行时、OpenAPI、Swagger UI 或 Scalar、可选 auth、多存储驱动 |
-| `lilyco-rapid` | 0.1.11 | clap/include_dir | 脚手架/CLI：生成并运行类型化全栈项目（--auth / AntD 模板内嵌） |
+| `rapid-server` | 0.1.11 | rapid-core + axum + SQLite/可选 SQLx/Mongo/SeaORM | Axum 运行时、OpenAPI、Swagger UI 或 Scalar、可选 auth / 双模 SSO 与账号同步、多存储驱动 |
+| `lilyco-rapid` | 0.1.14 | clap/include_dir | 脚手架/CLI：生成并运行类型化全栈项目（--auth / --sso / 多语言 Web 模板、Workers + Wasm + D1） |
 | `lilyco-macros` | 0.3.0 | syn/quote | `#[derive(App)]` / `#[derive(ValueEnum)]` 代码生成 |
 | `lilyco-cli` | 0.3.0 | core + clap | schema → clap 渲染 + 内置标志 + 输出格式化 |
 | `lilyco-tui` | 0.3.0 | core + ratatui | ratatui 表单状态机（单/多命令），不持有执行逻辑 |
 | `lilyco-gui` | 0.3.2 | core + axum/tokio | Web 控制台 + SSE 进度 + 回环安全中间件 |
 | `lilyco-mcp` | 0.3.2 | core（零额外依赖） | MCP 2024-11-05 stdio 服务器 + 进度通知 |
-| `lilyco` | 0.3.2 | 全部，Rapid 可选 | **唯一组合根**：后端自动选择 + 各形态入口 |
+| `lilyco` | 0.3.3 | 全部，Rapid 可选 | **唯一组合根**：后端自动选择 + 各形态入口 |
 | `lilyco-dev` | 0.3.0 | facade | **元 CLI**（bin `lilyco`）：`new` 脚手架 / `build` / `run` / `doc` 能力表 —— 它自己就是四命令的 dogfooding 样板 |
 | `lilyco-game` | 0.1.1 | facade + Windows ToolHelp API（按平台） | lgame status 只读进程查询：Linux/Android proc stat、Windows 进程快照、其他 Unix ps；Windows 不伪造调度状态 |
 | `lilyco-vision` | 0.3.1 | facade + image + vtracer + tempfile | 原有八视觉工具；截图独立临时 profile，图片工坊通过 MCP 复用 |
@@ -201,6 +201,16 @@ Android/Termux：`lilyco --no-default-features` 剩 CLI+MCP（crossterm/axum 被
 | `run_tui_event_loop()` | 515 | 单/多命令共享的 TUI 循环（非阻塞 drain + 可取消） |
 | `RapidApp` / `ConnectedRapid` | `crates/lilyco/src/rapid.rs` | `rapid` feature 显式启用。选择已注册的类型化端点供 CLI、GUI、MCP 调用，执行通过同一个 Rapid 路由和其中间件 |
 
+[Rapid Web 交付](rapid/web-foundations.md)由以下入口组成。
+
+| 符号 | 位置 | 说明 |
+|---|---|---|
+| `Config::from_env` / `protect` / `protect_with_store` | `crates/rapid-server/src/sso/mod.rs`（含 `oidc.rs`、`lilyco.rs`、`store.rs`、`token.rs`） | 可选 `sso`。支持 OIDC（PKCE + UserInfo 同步 + Back-Channel Logout）与 Lilyco 共享 Cookie（`ls2.*` + `/api/v1/account/session`）双驱动，内置 `AccountStore`（内存/SQLite 账号投影与吊销表）、`rs1.*` 无状态签名会话、`POST /auth/sync` 与 HMAC `POST /auth/sso/sync` 推送。facade `crates/lilyco/src/rapid.rs:17` 通过 `rapid-sso` 导出 |
+| `Api::make_router` | `crates/rapid-server/src/lib.rs:116,160` | 静态目录的 robots 文件优先，否则 API 默认禁止抓取。加速层 Caddy 规则见 `src/accel.rs:233` |
+| `scaffold::populate` / `frontend::write` | `crates/lilyco-rapid/src/scaffold.rs:70`、`src/frontend.rs:75` | 登录策略和前端模板装配，SSO 服务入口位于 `templates/lib.sso.rs` |
+| `deploy::generate` / `deploy::run` | `crates/lilyco-rapid/src/deploy.rs:40,110` | new --serverless 和 deploy --target cloudflare。ops/worker/src/lib.rs 复用 Resource，runtime.mjs 处理 D1，access.mjs 校验 JWT |
+| `text` / `installControls` / `sitePlugin` | `crates/lilyco-rapid/web/src/strings.ts:47`、`src/controls.ts:5`、`vite.site.ts:93` | `check.mjs:7` 双语与类型检查、共享语言及登录控件、可选公开介绍页和索引文件 |
+
 Rapid 接入后的 `/llms.txt` 和 Agent Card 由 `lilyco/src/rapid/discovery.rs` 从公开操作生成。GUI 仍从同一个注册表生成网页说明和 Agent Card。普通 `Api` 路由与生成的 CRUD 仍按 Rapid HTTP 契约运行。
 
 ## 5. 多命令语义对照（四端对齐）
@@ -267,6 +277,8 @@ cargo run -p lilyco-dev -- doc --project lilyco-letsgal              # 元 CLI�
 | TUI | `lilyco-tui/src/lib.rs` 底部 | 渲染、状态机、校验拦截、多命令选择页、路径 Tab 补全 |
 | GUI | `lilyco-gui/src/{security,state,render,run,files,util}.rs` 各自底部 | run_handler 400/200、pick_command、?cmd 导航、转义、base64、文件名净化、`/pick` 同闸；**取消链**：registry 跑起来会登记句柄且终态清掉、runner 模式 `/cancel` 必 404；**组件契约**：六种 ArgKind 各自出组件且 `data-component` 自报、`List` 的行控件跟着 item 类型、JS 里每个 `init*` 都在 `BOOT`、装配行在脚本末尾（TDZ）、内联 JS 过 `node --check`、页面无内联事件、每个 `data-*` 都有人读、拖拽区 id 对得上 JS 的拼法、`no-store`、单边区间也要写进提示、`app.css` 的颜色字面量全在 DESIGN.md §1 那张表里、资源体积守 DESIGN.md §9 的上限、reduced-motion 下进度与 loading 留了静态替代 |
 | MCP | `lilyco-mcp/src/tests.rs` | initialize/tools/进度通知/双向 serve/校验拒绝（26 例） |
+| Rapid Web | `scripts/verify-rapid-templates.sh` | 生成项目的 OIDC 签名回调、翻译错误、索引文件、浏览器键盘路径和四断点检查 |
+| Rapid Workers | `scripts/verify-rapid-worker.sh` | 生成并构建 Rust/Wasm、部署演练、Access 签名校验、D1 隔离与分页 |
 | Rapid 组合 | `crates/lilyco/tests/rapid_integration.rs` | Rapid 发现文档与 MCP Schema 一致、选中端点、URL 编码、同路由鉴权、写入策略与输入校验 |
 | 门面 | `lilyco/src/lib.rs` 底部 | 后端探测 |
 | 检索内核 | `crates/lilyco-search/src/{analyze,schema,rerank}.rs` 底部 + `tests/integration.rs` | 分词同源（索引侧/查询侧同一 `grams`）；三档 `MatchMode` 的 `min_bigram_hits` 唯一真值；`query_plan` 单字 Must + 双字 Should 不漏召回；`schema` 指纹变化必须报错；`rerank::Signals` 精确子串 4.0 / 权威 / 新鲜 / 热度 / 质量 / 极短惩罚；`engine::FastFields` 每 segment 只查一次列（防回归那个 200×9 次查列退化 170–370ms 的性能坑） |

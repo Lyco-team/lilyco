@@ -7,7 +7,7 @@ use include_dir::{Dir, include_dir};
 
 use crate::{Gateway, NewProject, Preset, Result, database::StorageChoice, frontend, slug};
 
-const SKELETON: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/templates/skeleton");
+pub(super) const SKELETON: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/templates/skeleton");
 const WORKSPACE: &str = include_str!("../templates/workspace-Cargo.toml");
 
 macro_rules! contents {
@@ -44,7 +44,12 @@ pub fn preview_frontend(project: &Path, options: frontend::Options) -> Result<Pa
     }
     frontend::validate(options, true)?;
     let path = project.join("web-next");
-    create(&path, || frontend::write(&path, options))?;
+    if project.join("worker/wrangler.json").is_file() {
+        return Err("Worker projects bundle web/ directly; select --ui at project creation".into());
+    }
+    let sso = project.join("Cargo.toml").is_file()
+        && fs::read_to_string(project.join("Cargo.toml"))?.contains("features = [\"sso\"]");
+    create(&path, || frontend::write(&path, options, sso))?;
     Ok(path)
 }
 
@@ -68,7 +73,14 @@ fn populate(
     storage: StorageChoice,
     gateway: Gateway,
 ) -> Result<()> {
-    let workspace = if project.auth {
+    if project.serverless {
+        return crate::deploy::generate(path, project);
+    }
+    let workspace = if project.sso {
+        WORKSPACE
+            .replace("0.1.8", "0.1.11")
+            .replace("features = []", "features = [\"sso\"]")
+    } else if project.auth {
         WORKSPACE.replace("features = []", "features = [\"auth\"]")
     } else {
         WORKSPACE.to_owned()
@@ -82,6 +94,11 @@ fn populate(
     put(path, "README.md", contents!("ops/PROJECT.md"))?;
     put(path, "ops/Dockerfile.api", contents!("ops/Dockerfile.api"))?;
     extract(&SKELETON, path)?;
+    if project.sso {
+        put(path, "server/src/lib.rs", contents!("templates/lib.sso.rs"))?;
+        fs::remove_file(path.join("server/src/lib.auth.rs"))?;
+        fs::remove_file(path.join("server/migrations/auth.sql"))?;
+    }
     if project.auth {
         put(
             path,
@@ -111,7 +128,16 @@ fn populate(
         (Preset::Api, Gateway::Caddy | Gateway::Pingap) => write_api_gateway(path, gateway),
         (Preset::Fullstack, Gateway::Caddy | Gateway::Pingap) => write_web(path, gateway, project),
         _ => Err("invalid gateway for project preset".into()),
+    }?;
+    if project.sso {
+        let compose = fs::read_to_string(path.join("compose.yaml"))?.replacen(
+            "  api:\n",
+            "  api:\n    environment:\n      RAPID_PUBLIC_ORIGIN:\n      RAPID_SSO_MODE:\n      RAPID_AUTH_POLICY:\n      RAPID_AUTH_ROLES:\n      RAPID_OIDC_ISSUER:\n      RAPID_OIDC_CLIENT_ID:\n      RAPID_OIDC_CLIENT_SECRET:\n      RAPID_OIDC_SUBJECTS:\n      RAPID_SESSION_SECRET:\n      RAPID_SESSION_TTL_SECS:\n      RAPID_SYNC_TTL_SECS:\n      RAPID_SYNC_WEBHOOK_SECRET:\n      RAPID_ACCOUNT_SYNC_DB:\n      RAPID_LILYCO_ACCOUNT_ORIGIN:\n      RAPID_LILYCO_SESSION_SECRET:\n",
+            1,
+        );
+        put(path, "compose.yaml", compose.as_bytes())?;
     }
+    Ok(())
 }
 
 fn gateway(project: &NewProject) -> Result<Gateway> {
@@ -155,7 +181,7 @@ fn write_web(path: &Path, gateway: Gateway, project: &NewProject) -> Result<()> 
     };
     let dockerfile = [include_str!("../ops/Dockerfile.web"), runtime].join("\n");
     put(path, "ops/Dockerfile.web", dockerfile.as_bytes())?;
-    frontend::write(&path.join("web"), project.frontend)
+    frontend::write(&path.join("web"), project.frontend, project.sso)
 }
 
 pub(super) fn put(path: &Path, relative: &str, bytes: &[u8]) -> Result<()> {

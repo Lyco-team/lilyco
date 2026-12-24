@@ -202,8 +202,39 @@ async fn negotiates_webp_and_applies_tiered_static_cache_headers() {
 #[test]
 fn renders_http3_caddyfile_template() {
     let caddy = render_caddyfile("cutout.lilyco42.top", "127.0.0.1:8421", Some("/srv/dist"));
+    assert!(caddy.contains("/auth/*"));
     assert!(caddy.contains("encode zstd gzip"));
     assert!(caddy.contains(r#"Alt-Svc "h3=\":443\"; ma=86400""#));
     assert!(caddy.contains("precompressed zstd br gzip"));
     assert!(caddy.contains("reverse_proxy 127.0.0.1:8421"));
+}
+
+#[tokio::test]
+async fn static_site_can_supply_robots_without_the_spa_fallback() {
+    let dir = tempdir().unwrap();
+    let dist = dir.path().join("dist");
+    fs::create_dir_all(&dist).unwrap();
+    fs::write(dist.join("index.html"), "<h1>Workspace</h1>").unwrap();
+    let cfg = test_config(
+        dir.path().join("db.sqlite3"),
+        WebAccel {
+            compression: false,
+            static_dir: Some(dist.clone()),
+            webp_negotiation: false,
+            http3_alt_svc: None,
+        },
+    );
+    for policy in [None, Some("User-agent: *\nAllow: /about/\nDisallow: /\n")] {
+        if let Some(text) = policy {
+            fs::write(dist.join("robots.txt"), text).unwrap();
+        }
+        let app = Api::new().router(&cfg).unwrap();
+        let res = app
+            .oneshot(Request::get("/robots.txt").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(res.into_body(), 256).await.unwrap();
+        assert_eq!(body, policy.unwrap_or("User-agent: *\nDisallow: /\n"));
+    }
 }

@@ -2,8 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="robots" content="noindex,nofollow" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f8f7fb" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141313" media="(prefers-color-scheme: dark)" />
+    <script>
+      (function () {
+        try {
+          var m = localStorage.getItem("lyco.mode");
+          if (m === "light" || m === "dark") {
+            document.documentElement.dataset.lycoMode = m;
+            document.documentElement.style.colorScheme = m;
+          }
+        } catch (e) {}
+      })();
+    </script>
     <title>Lilyco Rapid</title>
   </head>
   <body>

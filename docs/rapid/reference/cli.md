@@ -36,6 +36,7 @@ lilyco-rapid new [OPTIONS] <NAME>
 | `--ui` | `react` | `react`, `vue`, `svelte` |
 | `--ui-kit` | `shadcn` | `shadcn`, `native`, `antd`（仅 React） |
 | `--auth` | 关闭 | 生成 `/auth/*` 与 `server/migrations/auth.sql` |
+| `--sso` | 关闭 | [OIDC 登录及 API 保护](../web-foundations.md)，与 `--auth` 互斥 |
 | `--dir` | `.` | 输出父目录 |
 
 示例：

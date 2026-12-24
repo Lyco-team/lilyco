@@ -83,11 +83,11 @@ onMounted(() => void load());
     </div>
     <div class="toolbar">
       <label class="search"><Search :size="16" /><input v-model="filter" type="search" :placeholder="text('search')" :aria-label="text('search')" /></label>
-      <span class="muted">{{ rows.length }} {{ text("loaded") }}</span>
+      <span class="muted" role="status">{{ rows.length }} {{ text("loaded") }}</span>
     </div>
     <div v-if="error" class="inline-error" role="alert">{{ error }} <button class="rapid-button secondary" @click="load()">{{ text("retry") }}</button></div>
     <p v-else-if="loading && rows.length === 0" class="empty" role="status">{{ text("loading") }}</p>
-    <div v-else-if="shown.length === 0" class="empty"><ClipboardList :size="28" /><strong>{{ text(filter ? "no_matches" : "no_records") }}</strong><span v-if="!filter">{{ text("empty_help") }}</span></div>
+    <div v-else-if="shown.length === 0" class="empty" role="status"><ClipboardList :size="28" /><strong>{{ text(filter ? "no_matches" : "no_records") }}</strong><span v-if="!filter">{{ text("empty_help") }}</span></div>
     <div v-if="shown.length" class="record-list">
       <article v-for="row in shown" :key="row.id" class="record">
         <div class="record-values"><div v-for="field in collection.fields" :key="field.name"><small>{{ title(field.name) }}</small><strong>{{ field.kind === "boolean" ? text(row.data[field.name] ? "yes" : "no") : row.data[field.name] }}</strong></div></div>

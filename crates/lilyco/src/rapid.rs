@@ -13,6 +13,8 @@ use lilyco_core::{
     schema::{ArgKind, ArgSchema, CommandSchema},
     AppError,
 };
+#[cfg(feature = "rapid-sso")]
+pub use rapid_server::sso;
 pub use rapid_server::{config::Config, Api, ApiError, StartupError};
 use schemars::{JsonSchema, SchemaGenerator};
 use serde::{de::DeserializeOwned, Serialize};

@@ -80,10 +80,20 @@ impl Api {
     }
 
     fn compile(&self) -> Result<()> {
+        let mut cargo = Command::new("cargo");
+        cargo
+            .current_dir(&self.project)
+            .env_remove("RAPID_OIDC_CLIENT_SECRET")
+            .env_remove("RAPID_SESSION_SECRET")
+            .env_remove("RAPID_SYNC_WEBHOOK_SECRET")
+            .env_remove("RAPID_LILYCO_SESSION_SECRET")
+            .arg("build");
+        if self.project.join("Cargo.lock").is_file() {
+            cargo.arg("--locked");
+        }
         checked(
-            Command::new("cargo")
-                .current_dir(&self.project)
-                .args(["build", "--locked", "-p", "app-server", "--target-dir"])
+            cargo
+                .args(["-p", "app-server", "--target-dir"])
                 .arg(&self.target),
         )
     }
@@ -150,7 +160,14 @@ impl WebSetup {
         }
         let frozen = dir.join("pnpm-lock.yaml").is_file();
         let mut command = Command::new(if cfg!(windows) { "pnpm.cmd" } else { "pnpm" });
-        command.current_dir(&dir);
+        command
+            .current_dir(&dir)
+            .env_remove("RAPID_OIDC_CLIENT_SECRET")
+            .env_remove("RAPID_OIDC_SUBJECTS")
+            .env_remove("RAPID_AUTH_ROLES")
+            .env_remove("RAPID_SESSION_SECRET")
+            .env_remove("RAPID_SYNC_WEBHOOK_SECRET")
+            .env_remove("RAPID_LILYCO_SESSION_SECRET");
         if frozen {
             command.args(["install", "--frozen-lockfile", "--prefer-offline"]);
         } else {
@@ -170,6 +187,12 @@ impl WebSetup {
             return Err(format!("pnpm install exited with {status}").into());
         }
         let child = Command::new("node")
+            .env_remove("RAPID_OIDC_CLIENT_SECRET")
+            .env_remove("RAPID_OIDC_SUBJECTS")
+            .env_remove("RAPID_AUTH_ROLES")
+            .env_remove("RAPID_SESSION_SECRET")
+            .env_remove("RAPID_SYNC_WEBHOOK_SECRET")
+            .env_remove("RAPID_LILYCO_SESSION_SECRET")
             .current_dir(&self.dir)
             .arg("node_modules/vite/bin/vite.js")
             .spawn()?;

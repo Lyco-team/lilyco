@@ -2,13 +2,15 @@
 
 > 注册 Rust 函数 → 得到类型化 HTTP 端点、OpenAPI 与交互文档；一个 CLI 生成可独立部署的全栈项目。
 
+[多语言校验、无障碍、OIDC 单点登录与公开页 SEO/GEO](web-foundations.md)
+
 ## What
 
 Lilyco Rapid 是主 workspace `crates/` 下的全栈框架，由四个 crate 组成：
 
 | crate | 作用 |
 |---|---|
-| `crates/lilyco-rapid` | CLI：`new` / `generate` / `dev` / `data` |
+| `crates/lilyco-rapid` | CLI：`new` / `generate` / `dev` / `data` / [`deploy`](../../crates/lilyco-rapid/ops/SERVERLESS.md) |
 | `crates/rapid-core` | 类型化端点与资源配置核心 |
 | `crates/rapid-server` | Axum 运行时、OpenAPI、SQLite/SQLx/Mongo/SeaORM 存储 |
 | `crates/lilyco-no_std` | 无分配 Agent 核心；作为 `rapid-core` 的依赖 |

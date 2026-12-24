@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { ArrowRight, Box, Braces, CircleDot, Database, Layers3, LayoutGrid, Orbit } from "@lucide/vue";
-import { catalog, databaseReady, title, type Catalog } from "@/lib/api";
-import { text } from "@/strings";
+import { SignInRequired, catalog, databaseReady, title, type Catalog } from "@/lib/api";
+import { installControls, skip } from "@/controls";
+import { setProject, text } from "@/strings";
 import Reference from "./Reference.vue";
 import Workbench from "./Workbench.vue";
 
 const data = ref<Catalog>();
 const ready = ref<boolean>();
-const connection = ref<"checking" | "api_online" | "api_offline">("checking");
+const connection = ref<"checking" | "api_online" | "api_offline" | "sign_in_required">("checking");
 const selection = ref("");
 const tab = ref<"workspace" | "api">("workspace");
 const selected = computed(() => data.value?.collections.find(({ name }) => name === selection.value) ?? data.value?.collections[0]);
@@ -23,9 +24,9 @@ async function load() {
   try {
     data.value = await catalog();
     connection.value = "api_online";
-    document.title = data.value.name + " · " + text("studio");
-  } catch {
-    connection.value = "api_offline";
+    setProject(data.value.name);
+  } catch (error) {
+    connection.value = error instanceof SignInRequired ? "sign_in_required" : "api_offline";
   } finally {
     ready.value = await health;
   }
@@ -36,23 +37,27 @@ function select(name: string) {
   window.location.hash = "workspace";
 }
 
+let cleanup: (() => void) | undefined;
 onMounted(() => {
+  cleanup = installControls();
   syncTab();
   window.addEventListener("hashchange", syncTab);
   void load();
 });
-onUnmounted(() => window.removeEventListener("hashchange", syncTab));
+onUnmounted(() => { cleanup?.(); window.removeEventListener("hashchange", syncTab); });
 </script>
 
 <template>
   <div class="shell">
     <header class="topbar">
-      <a class="brand" href="#workspace" :aria-label="text('studio')">
+      <a class="skip" href="#main" @click="skip">{{ text("skip") }}</a>
+      <a class="brand" href="#workspace" :aria-label="text('brand') + ' ' + text('studio')">
         <span class="brand-mark"><Box :size="20" /></span>
         <strong>{{ text("brand") }}<span>.</span></strong><span class="brand-divider" />
         <span class="brand-product">{{ text("studio") }}</span>
       </a>
       <span class="connection" :class="connection" role="status"><i />{{ text(connection) }}</span>
+      <div id="preferences"></div>
     </header>
 
     <aside class="sidebar">
@@ -66,14 +71,14 @@ onUnmounted(() => window.removeEventListener("hashchange", syncTab));
       </nav>
       <div v-if="data?.collections.length" class="resource-nav">
         <h2>{{ text("resources") }}</h2>
-        <button v-for="collection in data.collections" :key="collection.name" :class="{ selected: tab === 'workspace' && selected?.name === collection.name }" @click="select(collection.name)">
+        <button v-for="collection in data.collections" :key="collection.name" :aria-pressed="tab === 'workspace' && selected?.name === collection.name" :class="{ selected: tab === 'workspace' && selected?.name === collection.name }" @click="select(collection.name)">
           <CircleDot :size="15" />{{ title(collection.name) }}
         </button>
       </div>
       <div class="sidebar-footer"><Orbit :size="18" /><span>{{ text("runtime") }}</span></div>
     </aside>
 
-    <main class="main">
+    <main id="main" class="main" tabindex="-1">
       <p class="breadcrumb">{{ text("workspace") }} <span>/</span> {{ text(tab === "api" ? "api" : "overview") }}</p>
       <div v-if="connection === 'api_offline'" class="inline-error offline" role="alert">
         {{ text("network_error") }} <button class="rapid-button secondary" @click="load">{{ text("retry") }}</button>

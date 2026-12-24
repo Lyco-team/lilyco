@@ -1,4 +1,4 @@
-import { text } from "@/strings";
+import { resourceLabel, text } from "@/strings";
 
 export type Value = string | boolean | number;
 export type Fields = Record<string, Value>;
@@ -13,17 +13,23 @@ export type Operation = { method: string; path: string; id: string; body: unknow
 // Data read from the OpenAPI document for the project UI.
 export type Catalog = { name: string; version: string; storage?: string; collections: Collection[]; operations: Operation[] };
 
-const storageNames = new Map([["sqlite", "SQLite"], ["postgres", "PostgreSQL"], ["mysql", "MySQL"], ["mongodb", "MongoDB"], ["surrealdb", "SurrealDB"], ["turso", "Turso"]]);
+const storageNames = new Map([["d1", "Cloudflare D1"], ["sqlite", "SQLite"], ["postgres", "PostgreSQL"], ["mysql", "MySQL"], ["mongodb", "MongoDB"], ["surrealdb", "SurrealDB"], ["turso", "Turso"]]);
 
 function object(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown> : undefined;
 }
 
+export class SignInRequired extends Error {}
+
 async function request(path: string, init?: RequestInit): Promise<unknown> {
   const response = await fetch(path, init).catch(() => {
     throw new Error(text("network_error"));
   });
+  if (response.status === 401) {
+    window.dispatchEvent(new Event("rapid:unauthorized"));
+    throw new SignInRequired(text("sign_in_required"));
+  }
   if (response.status === 204) return undefined;
   const data: unknown = await response.json().catch(() => undefined);
   if (response.ok) return data;
@@ -133,7 +139,7 @@ export async function remove(path: string, id: number): Promise<void> {
 }
 
 export function title(value: string): string {
-  return value.split(/[-_]/).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+  return resourceLabel(value) ?? value.split(/[-_]/).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 
 export async function tryOperation(operation: Operation, values: Record<string, string>, example: string): Promise<string> {

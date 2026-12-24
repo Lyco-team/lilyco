@@ -220,3 +220,131 @@ fn frontend_preview_leaves_existing_project_files_in_place() {
     assert_eq!(fs::read(&entry).unwrap(), original);
     assert_eq!(fs::read(project.join("Rapid.toml")).unwrap(), config);
 }
+
+#[test]
+fn sso_is_explicit_and_has_no_password_fallback() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    assert!(
+        !rapid(root, &["new", "mixed", "--auth", "--sso"])
+            .status
+            .success()
+    );
+    assert!(!root.join("mixed").exists());
+    for gateway in ["pingap", "caddy"] {
+        let output = rapid(root, &["new", gateway, "--sso", "--gateway", gateway]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let app = root.join(gateway);
+        let read = |file| fs::read_to_string(app.join(file)).unwrap();
+        assert!(read("Cargo.toml").contains("features = [\"sso\"]"));
+        assert!(read("server/src/lib.rs").contains("sso::protect(app, settings)"));
+        assert!(!app.join("server/src/lib.auth.rs").exists());
+        assert!(!app.join("server/migrations/auth.sql").exists());
+        assert!(read("web/src/sso.ts").contains("sso = true"));
+        assert!(read("web/vite.rapid.ts").contains("\"/auth\""));
+        assert!(
+            read(if gateway == "pingap" {
+                "ops/Pingap.toml"
+            } else {
+                "ops/Caddyfile"
+            })
+            .contains("auth")
+        );
+        assert!(read("compose.yaml").contains("RAPID_OIDC_CLIENT_SECRET:"));
+        assert!(
+            rapid(&app, &["generate", "frontend", "--ui", "vue"])
+                .status
+                .success()
+        );
+        assert!(read("web-next/src/sso.ts").contains("sso = true"));
+    }
+}
+
+#[test]
+fn all_templates_ship_the_same_private_defaults_and_locale_checks() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["react", "vue", "svelte", "antd", "native"] {
+        let option = if matches!(name, "antd" | "native") {
+            "--ui-kit"
+        } else {
+            "--ui"
+        };
+        assert!(
+            rapid(dir.path(), &["new", name, option, name])
+                .status
+                .success()
+        );
+        let web = dir.path().join(name).join("web");
+        let read = |file| fs::read_to_string(web.join(file)).unwrap();
+        assert!(read("site.toml").contains("origin = \"\""));
+        assert!(read("index.html").contains("noindex,nofollow"));
+        assert!(read("package.json").contains("node check.mjs &&"));
+        assert!(read("src/sso.ts").contains("sso = false"));
+        for path in [
+            "vite.site.ts",
+            "check.mjs",
+            "src/controls.ts",
+            "src/reactivity.ts",
+            "src/strings.toml",
+            "src/strings.zh-CN.toml",
+        ] {
+            assert!(web.join(path).is_file(), "{name}: {path}");
+        }
+    }
+}
+
+#[test]
+fn serverless_is_independent_of_axum_and_uses_protected_production_entry() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    for ui in ["react", "vue", "svelte"] {
+        let output = rapid(root, &["new", ui, "--serverless", "--ui", ui]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let project = root.join(ui);
+        let read = |file: &str| fs::read_to_string(project.join(file)).unwrap();
+        assert!(!project.join("server").exists());
+        assert!(!project.join("compose.yaml").exists());
+        assert!(!read("Cargo.toml").contains("rapid-server"));
+        assert!(read("worker/index.mjs").contains("identity"));
+        assert!(!read("worker/index.mjs").contains("local.mjs"));
+        assert!(read("worker/wrangler.json").contains("index.mjs"));
+        assert!(read("web/src/sso.ts").contains("access = true"));
+        assert!(read("worker/src/lib.rs").contains("app_core::register_resources!"));
+        assert!(
+            rapid(
+                &project,
+                &["generate", "resource", "books", "--field", "name:string"]
+            )
+            .status
+            .success()
+        );
+        assert!(project.join("core/resources/books.rs").is_file());
+        assert!(!rapid(&project.join("worker"), &["deploy"]).status.success());
+        assert!(!rapid(&project, &["generate", "frontend"]).status.success());
+    }
+    for args in [
+        &["--auth"][..],
+        &["--db", "mysql"],
+        &["--gateway", "caddy"],
+        &["--preset", "api"],
+    ] {
+        let mut command = vec!["new", "bad", "--serverless"];
+        command.extend_from_slice(args);
+        assert!(!rapid(root, &command).status.success());
+        assert!(!root.join("bad").exists());
+    }
+    assert!(
+        !rapid(root, &["deploy", "--local", "--publish"])
+            .status
+            .success()
+    );
+    assert!(!rapid(root, &["deploy"]).status.success());
+}

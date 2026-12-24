@@ -1,0 +1,7 @@
+{
+  "name": "rapid-cloudflare",
+  "private": true,
+  "type": "module",
+  "dependencies": { "jose": "6.3.1", "smol-toml": "1.6.0" },
+  "devDependencies": { "wrangler": "4.171.0" }
+}

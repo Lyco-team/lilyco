@@ -4,8 +4,11 @@ use std::process::Command as Process;
 
 use clap::{Parser, Subcommand, ValueEnum};
 
+mod commerce;
 mod database;
+mod deploy;
 mod frontend;
+mod perf;
 mod resource;
 mod run;
 mod runtime;
@@ -26,10 +29,22 @@ struct Cli {
 enum Command {
     /// Create a standalone project with a typed resources directory and a deployment recipe.
     New(NewProject),
+    /// Build a Worker and run Wrangler's dry run unless --publish is explicit.
+    Deploy(deploy::Options),
     /// Generate a typed resource or preview frontend.
     Generate {
         #[command(subcommand)]
         kind: Generate,
+    },
+    /// Validate or batch-push a declarative catalog.toml (SPU -> SKU -> Promotions).
+    Commerce {
+        #[command(subcommand)]
+        action: commerce::Action,
+    },
+    /// Scan live endpoints for redirect chains, edge cache hits, and asset budgets.
+    Perf {
+        #[command(subcommand)]
+        action: perf::Action,
     },
     /// Export records or import them into an empty target database.
     Data {
@@ -69,6 +84,9 @@ enum Command {
 #[derive(clap::Args)]
 struct NewProject {
     name: String,
+    /// Generate a Cloudflare Worker with Rust/Wasm validation, D1 and Access.
+    #[arg(long)]
+    serverless: bool,
     #[arg(long, value_enum, default_value_t = Preset::Fullstack)]
     preset: Preset,
     #[arg(long, value_enum, default_value_t = database::Database::Sqlite)]
@@ -84,6 +102,9 @@ struct NewProject {
     /// Include login/session/RBAC routes in the generated server.
     #[arg(long)]
     auth: bool,
+    /// Require OpenID Connect login for the generated API and its documentation.
+    #[arg(long, conflicts_with = "auth")]
+    sso: bool,
 }
 
 #[derive(Subcommand)]
@@ -136,10 +157,11 @@ fn main() -> ExitCode {
 
 fn execute(cli: Cli) -> Result<()> {
     match cli.command {
+        Command::Deploy(options) => deploy::run(options)?,
         Command::New(project) => {
             let created = scaffold::new(&project)?;
             println!("Created {}", created.display());
-            println!("Start with: lilyco-rapid dev --dir {:?}", created);
+            println!("Start with: lilyco-rapid dev --dir {created:?}");
         }
         Command::Generate {
             kind:
@@ -165,6 +187,12 @@ fn execute(cli: Cli) -> Result<()> {
             preview_ui,
             runtime,
         } => {
+            if dir.join("worker/wrangler.json").is_file() {
+                if api_only || preview_ui {
+                    return Err("Worker dev serves the bundled frontend and API together".into());
+                }
+                return deploy::local(dir);
+            }
             let web = match (api_only, preview_ui) {
                 (true, _) => run::WebMode::Off,
                 (_, true) => run::WebMode::Preview,
@@ -172,6 +200,8 @@ fn execute(cli: Cli) -> Result<()> {
             };
             run::dev(&dir, web, runtime)?;
         }
+        Command::Commerce { action } => commerce::run(action)?,
+        Command::Perf { action } => perf::run(action)?,
         Command::Data {
             action,
             dir,
