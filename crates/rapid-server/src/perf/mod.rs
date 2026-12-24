@@ -462,7 +462,10 @@ fn resolve_url(base: &str, raw: &str) -> String {
     if trimmed.starts_with('/') {
         return format!("{scheme}://{origin}{trimmed}");
     }
-    let dir = base.rsplit_once('/').map(|(prefix, _)| prefix).unwrap_or(base);
+    let dir = base
+        .rsplit_once('/')
+        .map(|(prefix, _)| prefix)
+        .unwrap_or(base);
     format!("{dir}/{trimmed}")
 }
 

@@ -247,7 +247,9 @@ fn promo_matches(promo: &PromotionSpec, sku: &SkuSpec, category: &ProductCategor
     if !promo.applicable_categories.is_empty() && !promo.applicable_categories.contains(category) {
         return false;
     }
-    if !promo.applicable_skus.is_empty() && !promo.applicable_skus.iter().any(|s| s == &sku.sku_code) {
+    if !promo.applicable_skus.is_empty()
+        && !promo.applicable_skus.iter().any(|s| s == &sku.sku_code)
+    {
         return false;
     }
     true
@@ -306,7 +308,12 @@ pub fn calculate_quote(ctx: &QuoteContext<'_>) -> QuoteBreakdown {
             continue;
         }
         if p.per_user_limit > 0
-            && ctx.user_redemptions_by_promo_id.get(&p.id).copied().unwrap_or(0) >= p.per_user_limit
+            && ctx
+                .user_redemptions_by_promo_id
+                .get(&p.id)
+                .copied()
+                .unwrap_or(0)
+                >= p.per_user_limit
         {
             continue;
         }
@@ -357,7 +364,11 @@ pub fn calculate_quote(ctx: &QuoteContext<'_>) -> QuoteBreakdown {
             }
             Some(p)
                 if p.per_user_limit > 0
-                    && ctx.user_redemptions_by_promo_id.get(&p.id).copied().unwrap_or(0)
+                    && ctx
+                        .user_redemptions_by_promo_id
+                        .get(&p.id)
+                        .copied()
+                        .unwrap_or(0)
                         >= p.per_user_limit =>
             {
                 coupon_error = Some(format!("每位用户最多使用 {} 次", p.per_user_limit));
@@ -444,7 +455,9 @@ impl CatalogBatch {
             if let Some(promo) = s.promo_price_cny
                 && (!promo.is_finite() || promo < 0.0 || promo > s.price_cny)
             {
-                errors.push(format!("skus[{i}]: promo_price_cny must be in [0, price_cny]"));
+                errors.push(format!(
+                    "skus[{i}]: promo_price_cny must be in [0, price_cny]"
+                ));
             }
         }
         for (i, pr) in self.promotions.iter().enumerate() {
@@ -556,6 +569,12 @@ ends_at = 3000
         assert_eq!(quote.auto_discount_cny, 5.0);
         assert_eq!(quote.coupon_discount_cny, 0.0);
         assert_eq!(quote.final_price_cny, 115.0);
-        assert!(quote.coupon_error.as_deref().unwrap_or("").contains("最多使用 1 次"));
+        assert!(
+            quote
+                .coupon_error
+                .as_deref()
+                .unwrap_or("")
+                .contains("最多使用 1 次")
+        );
     }
 }
