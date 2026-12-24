@@ -16,6 +16,7 @@ members = [
     "crates/lilyco-game",
     "crates/lilyco-no_std",
     "crates/lilyco-overlay",
+    "crates/lilyco-update",
     "crates/lilyco-search",
 ]
 resolver = "2"

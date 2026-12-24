@@ -1,0 +1,38 @@
+[package]
+name = "lilyco-update"
+version.workspace = true
+edition = "2021"
+description = "no_std-first signed, host-whitelisted self-update primitives for Lilyco apps: manifest, providers, verification and staging"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Lyco-team/lilyco"
+keywords = ["update", "self-update", "release", "installer", "no-std"]
+categories = ["development-tools", "no-std"]
+
+[features]
+default = ["std", "http"]
+# 启用本机文件来源（LocalFile）、磁盘缓存（Cache）与流式文件校验（sha256_file / verify_file）。
+std = [
+    "serde/std",
+    "serde_json/std",
+    "semver/std",
+    "sha2/std",
+    "const-hex/std",
+    "thiserror/std",
+    "url/std",
+]
+# 网络来源（GitHub Releases / 清单 URL）。关掉后只剩纯校验（默认 no_std + alloc）或 LocalFile/Cache（std）。
+http = ["std", "dep:ureq", "ureq/tls", "ureq/gzip"]
+
+[dependencies]
+const-hex = { version = "1", default-features = false, features = ["alloc"] }
+ed25519-dalek = { version = "3", default-features = false }
+semver = { version = "1", default-features = false }
+serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "1", default-features = false, features = ["alloc"] }
+sha2 = { version = "0.10", default-features = false }
+thiserror = { version = "2", default-features = false }
+url = { version = "2", default-features = false }
+ureq = { version = "2.12", optional = true, default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
