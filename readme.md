@@ -12,6 +12,18 @@
 
 LYCO Team's mission is to accelerate **Token 2 Anything**: let intelligence flow into the real world, reduce repetitive computer operation, and give humans more freedom. 让智能流动，让人类远离重复操作。
 
+## Project Snapshot · 项目速览
+
+| Item | Details |
+|---|---|
+| One-line intro (EN) | Rust framework that turns one `#[derive(App)]` struct into a CLI, TUI, Web UI, and MCP server, with a shared runtime for AI-native and bridged software. |
+| 一句话简介 | Rust 通用软件框架：一个 `#[derive(App)]` 结构体同时生成 CLI / TUI / Web UI / MCP 服务，为 AI 原生软件与现有软件桥接提供统一运行时。 |
+| Public evidence (2026-12-25) | **8★ · 0 forks · 46 releases · 117 release assets · 715 total downloads** · MIT · homepage: https://lyco-team.github.io/lilyco/ |
+| Screenshots / Demo | `docs/banner.svg`; live docs site above; run the five-minute derive example below, then `cargo run -- --mcp` or connect it to Claude Desktop / Cursor / Codex. |
+| Role / 我的职责 | Creator and core maintainer (`lilyco-42`): core crates (`lilyco-core`, derive macros, CLI/TUI/Web/MCP runtime, `no_std` core), examples, documentation, CI, and releases (845 commits on the default branch; 91 merged PRs). |
+| External feedback / contributors | No external human contributors yet; GitHub API lists `lilyco-42` (845), `github-actions[bot]` (34), `lilyco42` (1). Open issues are 1 upstream review bot item and 2 architecture/ecosystem tasks. |
+| Install / use | See [Quick Start](#quick-start--existing-derive-api-5-minute-example) below or `install.sh`; requires Rust 1.75+. |
+
 Lilyco currently provides a shared Rust command schema and execution runtime for **CLI, TUI, Web UI and MCP**. One struct can already expose a tool to humans and agents; CLI + MCP are available without optional UI features. The next direction is a low-intrusion, type-safe, Axum-inspired API and authorized integration of existing software and games — not a requirement to rewrite every application.
 
 | Direction | Focus |
